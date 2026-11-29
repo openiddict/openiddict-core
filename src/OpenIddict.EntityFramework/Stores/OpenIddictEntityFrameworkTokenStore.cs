@@ -569,6 +569,13 @@ public class OpenIddictEntityFrameworkTokenStore<
 
         var result = 0L;
 
+        // Note: the Oracle MySQL provider doesn't support DateTimeOffset and is unable
+        // to create a SQL query with an expression calling DateTimeOffset.UtcDateTime.
+        // To work around this limitation, the threshold represented as a DateTimeOffset
+        // instance is manually converted to a UTC DateTime instance outside the query.
+        var date = threshold.UtcDateTime;
+        var now = Options.CurrentValue.TimeProvider.GetUtcNow().UtcDateTime;
+
         // Note: to avoid sending too many queries, the maximum number of elements
         // that can be removed by a single call to PruneAsync() is deliberately limited.
         for (var index = 0; index < 1_000; index++)
@@ -581,18 +588,12 @@ public class OpenIddictEntityFrameworkTokenStore<
             // and thus prevent them from being concurrently modified outside this block.
             using var transaction = CreateTransaction(context, IsolationLevel.RepeatableRead);
 
-            // Note: the Oracle MySQL provider doesn't support DateTimeOffset and is unable
-            // to create a SQL query with an expression calling DateTimeOffset.UtcDateTime.
-            // To work around this limitation, the threshold represented as a DateTimeOffset
-            // instance is manually converted to a UTC DateTime instance outside the query.
-            var date = threshold.UtcDateTime;
-
             var tokens = await
                 (from token in context.Set<TToken>()
                  where token.CreationDate < date
                  where (token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
                        (token.Authorization != null && token.Authorization.Status != Statuses.Valid) ||
-                        token.ExpirationDate < DateTime.UtcNow
+                        token.ExpirationDate < now
                  orderby token.Id
                  select token).Take(1_000).ToListAsync(cancellationToken);
 
@@ -607,6 +608,11 @@ public class OpenIddictEntityFrameworkTokenStore<
             {
                 await context.SaveChangesAsync(cancellationToken);
                 transaction?.Commit();
+            }
+
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
 
             catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -666,6 +672,7 @@ public class OpenIddictEntityFrameworkTokenStore<
         foreach (var token in await query.ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -714,6 +721,7 @@ public class OpenIddictEntityFrameworkTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -762,6 +770,7 @@ public class OpenIddictEntityFrameworkTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -809,6 +818,7 @@ public class OpenIddictEntityFrameworkTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {

@@ -558,6 +558,11 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                     result += count;
                 }
 
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
                 catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
                 {
                     exceptions ??= new List<Exception>(capacity: 1);
@@ -603,6 +608,11 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                             {
                                 await transaction.CommitAsync(cancellationToken);
                             }
+                        }
+
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
                         }
 
                         catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -665,8 +675,9 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
 
         if (!Options.CurrentValue.DisableBulkOperations)
         {
-            return await query.ExecuteUpdateAsync(entity => entity.SetProperty(
-                authorization => authorization.Status, Statuses.Revoked), cancellationToken);
+            return await query.ExecuteUpdateAsync(entity => entity
+                .SetProperty(authorization => authorization.Status, Statuses.Revoked)
+                .SetProperty(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -679,6 +690,7 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
         foreach (var authorization in await query.ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -720,8 +732,9 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
             return await (
                 from authorization in context.Set<TAuthorization>()
                 where authorization.Application!.Id!.Equals(key)
-                select authorization).ExecuteUpdateAsync(entity => entity.SetProperty(
-                    authorization => authorization.Status, Statuses.Revoked), cancellationToken);
+                select authorization).ExecuteUpdateAsync(entity => entity
+                    .SetProperty(authorization => authorization.Status, Statuses.Revoked)
+                    .SetProperty(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -738,6 +751,7 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                                              select authorization).ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -778,8 +792,9 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
             return await (
                 from authorization in context.Set<TAuthorization>()
                 where authorization.Subject == subject
-                select authorization).ExecuteUpdateAsync(entity => entity.SetProperty(
-                    authorization => authorization.Status, Statuses.Revoked), cancellationToken);
+                select authorization).ExecuteUpdateAsync(entity => entity
+                    .SetProperty(authorization => authorization.Status, Statuses.Revoked)
+                    .SetProperty(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -796,6 +811,7 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                                              select authorization).ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {

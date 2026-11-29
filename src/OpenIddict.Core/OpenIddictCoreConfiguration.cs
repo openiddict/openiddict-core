@@ -13,7 +13,7 @@ namespace OpenIddict.Core;
 /// <summary>
 /// Contains the methods required to ensure that the OpenIddict core configuration is valid.
 /// </summary>
-public class OpenIddictCoreConfiguration : IPostConfigureOptions<OpenIddictCoreOptions>, IValidateOptions<OpenIddictCoreOptions>
+public sealed class OpenIddictCoreConfiguration : IPostConfigureOptions<OpenIddictCoreOptions>, IValidateOptions<OpenIddictCoreOptions>
 {
     private readonly IServiceProvider _provider;
 

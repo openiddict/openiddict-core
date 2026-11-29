@@ -5,6 +5,7 @@
  */
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using OpenIddict.EntityFramework;
 using OpenIddict.EntityFramework.Models;
 
@@ -44,6 +45,10 @@ public static class OpenIddictEntityFrameworkExtensions
                .ReplaceScopeStore<OpenIddictEntityFrameworkScope, OpenIddictEntityFrameworkScopeStore>()
                .ReplaceSessionStore<OpenIddictEntityFrameworkSession, OpenIddictEntityFrameworkSessionStore>()
                .ReplaceTokenStore<OpenIddictEntityFrameworkToken, OpenIddictEntityFrameworkTokenStore>();
+
+        // Note: TryAddEnumerable() is used here to ensure the initializer is registered only once.
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IPostConfigureOptions<OpenIddictEntityFrameworkOptions>, OpenIddictEntityFrameworkConfiguration>());
 
         // Note: a default context factory is always registered to make debugging easier when
         // no database context type was configured by the user: the default implementation

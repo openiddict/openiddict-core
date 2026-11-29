@@ -408,11 +408,11 @@ public class OpenIddictMongoDbSessionStore<
                    where session.CreationDate < threshold.UtcDateTime
                    where session.Status != Statuses.Valid
                    where !tokens.Any()
-                   select session.Id).ToListAsync(cancellationToken);
+                   select session.Id).Take(1_000_000).ToListAsync(cancellationToken);
 
         // Note: to avoid generating delete requests with very large filters, chunking is used here and the
         // maximum number of elements that can be removed by a single call to PruneAsync() is deliberately limited.
-        foreach (var chunk in identifiers.Take(1_000_000).Chunk(1_000))
+        foreach (var chunk in identifiers.Chunk(1_000))
         {
             result += (await collection.DeleteManyAsync(session => chunk.Contains(session.Id), cancellationToken)).DeletedCount;
         }

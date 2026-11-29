@@ -377,11 +377,11 @@ public class OpenIddictMongoDbAuthorizationStore<
                    where authorization.CreationDate < threshold.UtcDateTime
                    where authorization.Status != Statuses.Valid || authorization.Type == AuthorizationTypes.AdHoc
                    where !tokens.Any()
-                   select authorization.Id).ToListAsync(cancellationToken);
+                   select authorization.Id).Take(1_000_000).ToListAsync(cancellationToken);
 
         // Note: to avoid generating delete requests with very large filters, chunking is used here and the
         // maximum number of elements that can be removed by a single call to PruneAsync() is deliberately limited.
-        foreach (var chunk in identifiers.Take(1_000_000).Chunk(1_000))
+        foreach (var chunk in identifiers.Chunk(1_000))
         {
             result += (await collection.DeleteManyAsync(authorization => chunk.Contains(authorization.Id), cancellationToken)).DeletedCount;
         }
@@ -419,7 +419,9 @@ public class OpenIddictMongoDbAuthorizationStore<
 
         return (await collection.UpdateManyAsync(
             filter           : filter,
-            update           : Builders<TAuthorization>.Update.Set(authorization => authorization.Status, Statuses.Revoked),
+            update           : Builders<TAuthorization>.Update
+                .Set(authorization => authorization.Status, Statuses.Revoked)
+                .Set(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
@@ -434,7 +436,9 @@ public class OpenIddictMongoDbAuthorizationStore<
 
         return (await collection.UpdateManyAsync(
             filter           : authorization => authorization.ApplicationId == ObjectId.Parse(identifier),
-            update           : Builders<TAuthorization>.Update.Set(authorization => authorization.Status, Statuses.Revoked),
+            update           : Builders<TAuthorization>.Update
+                .Set(authorization => authorization.Status, Statuses.Revoked)
+                .Set(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
@@ -449,7 +453,9 @@ public class OpenIddictMongoDbAuthorizationStore<
 
         return (await collection.UpdateManyAsync(
             filter           : authorization => authorization.Subject == subject,
-            update           : Builders<TAuthorization>.Update.Set(authorization => authorization.Status, Statuses.Revoked),
+            update           : Builders<TAuthorization>.Update
+                .Set(authorization => authorization.Status, Statuses.Revoked)
+                .Set(authorization => authorization.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }

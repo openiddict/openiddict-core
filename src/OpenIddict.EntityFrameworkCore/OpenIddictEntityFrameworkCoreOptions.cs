@@ -16,4 +16,14 @@ public sealed class OpenIddictEntityFrameworkCoreOptions
     /// Gets or sets a boolean indicating whether bulk operations should be disabled.
     /// </summary>
     public bool DisableBulkOperations { get; set; }
+
+    /// <summary>
+    /// Gets or sets the time provider.
+    /// </summary>
+    /// <remarks>
+    /// Note: if this property is not explicitly set, the time provider is automatically
+    /// resolved from the OpenIddict core options or from the dependency injection container.
+    /// If no service can be found, <see cref="TimeProvider.System"/> is used.
+    /// </remarks>
+    public TimeProvider TimeProvider { get; set; } = default!;
 }
