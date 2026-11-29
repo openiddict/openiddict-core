@@ -12,7 +12,7 @@ using static OpenIddict.Client.OpenIddictClientHandlers.Discovery;
 
 namespace OpenIddict.Client.Tests;
 
-public class OpenIddictClientHandlersDiscoveryTests
+public partial class OpenIddictClientHandlersTests
 {
     public static TheoryData<string, string> FileEndpoints
     {
