@@ -43,6 +43,16 @@ public sealed class OpenIddictMongoDbOptions
     public string SessionsCollectionName { get; set; } = "openiddict.sessions";
 
     /// <summary>
+    /// Gets or sets the time provider.
+    /// </summary>
+    /// <remarks>
+    /// Note: if this property is not explicitly set, the time provider is automatically
+    /// resolved from the OpenIddict core options or from the dependency injection container.
+    /// If no service can be found, <see cref="TimeProvider.System"/> is used.
+    /// </remarks>
+    public TimeProvider TimeProvider { get; set; } = default!;
+
+    /// <summary>
     /// Gets or sets the name of the tokens collection (by default, openiddict.tokens).
     /// </summary>
     public string TokensCollectionName { get; set; } = "openiddict.tokens";

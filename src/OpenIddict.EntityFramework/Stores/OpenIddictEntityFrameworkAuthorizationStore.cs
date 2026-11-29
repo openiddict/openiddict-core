@@ -548,6 +548,12 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
 
         var result = 0L;
 
+        // Note: the Oracle MySQL provider doesn't support DateTimeOffset and is unable
+        // to create a SQL query with an expression calling DateTimeOffset.UtcDateTime.
+        // To work around this limitation, the threshold represented as a DateTimeOffset
+        // instance is manually converted to a UTC DateTime instance outside the query.
+        var date = threshold.UtcDateTime;
+
         // Note: to avoid sending too many queries, the maximum number of elements
         // that can be removed by a single call to PruneAsync() is deliberately limited.
         for (var index = 0; index < 1_000; index++)
@@ -559,12 +565,6 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
             // a repeatable read transaction, that will put a lock on the retrieved entries
             // and thus prevent them from being concurrently modified outside this block.
             using var transaction = CreateTransaction(context, IsolationLevel.RepeatableRead);
-
-            // Note: the Oracle MySQL provider doesn't support DateTimeOffset and is unable
-            // to create a SQL query with an expression calling DateTimeOffset.UtcDateTime.
-            // To work around this limitation, the threshold represented as a DateTimeOffset
-            // instance is manually converted to a UTC DateTime instance outside the query.
-            var date = threshold.UtcDateTime;
 
             var authorizations =
                 await (from authorization in context.Set<TAuthorization>().Include(static authorization => authorization.Tokens)
@@ -589,6 +589,11 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
             {
                 await context.SaveChangesAsync(cancellationToken);
                 transaction?.Commit();
+            }
+
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
 
             catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -647,6 +652,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
         foreach (var authorization in await query.ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -693,6 +699,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
                                              select authorization).ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -738,6 +745,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
                                              select authorization).ToListAsync(cancellationToken))
         {
             authorization.Status = Statuses.Revoked;
+            authorization.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {

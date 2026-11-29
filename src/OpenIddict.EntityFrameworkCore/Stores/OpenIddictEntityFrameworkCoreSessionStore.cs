@@ -535,6 +535,11 @@ public class OpenIddictEntityFrameworkCoreSessionStore<
                     result += count;
                 }
 
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
                 catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
                 {
                     exceptions ??= new List<Exception>(capacity: 1);
@@ -580,6 +585,11 @@ public class OpenIddictEntityFrameworkCoreSessionStore<
                             {
                                 await transaction.CommitAsync(cancellationToken);
                             }
+                        }
+
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
                         }
 
                         catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))

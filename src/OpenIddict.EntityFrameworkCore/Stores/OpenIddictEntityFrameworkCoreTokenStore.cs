@@ -549,6 +549,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
         // To work around this limitation, the threshold represented as a DateTimeOffset
         // instance is manually converted to a UTC DateTime instance outside the query.
         var date = threshold.UtcDateTime;
+        var now = Options.CurrentValue.TimeProvider.GetUtcNow().UtcDateTime;
 
         // Note: to avoid sending too many queries, the maximum number of elements
         // that can be removed by a single call to PruneAsync() is deliberately limited.
@@ -565,7 +566,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                          where token.CreationDate < date
                          where (token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
                                (token.Authorization != null && token.Authorization.Status != Statuses.Valid) ||
-                                token.ExpirationDate < DateTime.UtcNow
+                                token.ExpirationDate < now
                          orderby token.Id
                          select token).Take(1_000).ExecuteDeleteAsync(cancellationToken);
 
@@ -578,6 +579,11 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                     // with bulk delete operations as they are executed immediately.
 
                     result += count;
+                }
+
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
 
                 catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -604,7 +610,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                          where token.CreationDate < date
                          where (token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
                                (token.Authorization != null && token.Authorization.Status != Statuses.Valid) ||
-                                token.ExpirationDate < DateTime.UtcNow
+                                token.ExpirationDate < now
                          orderby token.Id
                          select token).Take(1_000).ToListAsync(cancellationToken);
 
@@ -620,6 +626,11 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                             {
                                 await transaction.CommitAsync(cancellationToken);
                             }
+                        }
+
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
                         }
 
                         catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -682,8 +693,9 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
 
         if (!Options.CurrentValue.DisableBulkOperations)
         {
-            return await query.ExecuteUpdateAsync(entity => entity.SetProperty(
-                token => token.Status, Statuses.Revoked), cancellationToken);
+            return await query.ExecuteUpdateAsync(entity => entity
+                .SetProperty(token => token.Status, Statuses.Revoked)
+                .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -696,6 +708,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
         foreach (var token in await query.ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -738,8 +751,9 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                 from token in context.Set<TToken>()
                 where token.Application!.Id!.Equals(key)
                 where token.Status != Statuses.Revoked
-                select token).ExecuteUpdateAsync(entity => entity.SetProperty(
-                    token => token.Status, Statuses.Revoked), cancellationToken);
+                select token).ExecuteUpdateAsync(entity => entity
+                    .SetProperty(token => token.Status, Statuses.Revoked)
+                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -758,6 +772,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -800,8 +815,9 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                 from token in context.Set<TToken>()
                 where token.Authorization!.Id!.Equals(key)
                 where token.Status != Statuses.Revoked
-                select token).ExecuteUpdateAsync(entity => entity.SetProperty(
-                    token => token.Status, Statuses.Revoked), cancellationToken);
+                select token).ExecuteUpdateAsync(entity => entity
+                    .SetProperty(token => token.Status, Statuses.Revoked)
+                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -820,6 +836,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
@@ -861,8 +878,9 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                 from token in context.Set<TToken>()
                 where token.Subject == subject
                 where token.Status != Statuses.Revoked
-                select token).ExecuteUpdateAsync(entity => entity.SetProperty(
-                    token => token.Status, Statuses.Revoked), cancellationToken);
+                select token).ExecuteUpdateAsync(entity => entity
+                    .SetProperty(token => token.Status, Statuses.Revoked)
+                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -881,6 +899,7 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
                                      select token).ToListAsync(cancellationToken))
         {
             token.Status = Statuses.Revoked;
+            token.ConcurrencyToken = Guid.NewGuid().ToString();
 
             try
             {
