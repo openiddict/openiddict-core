@@ -1211,12 +1211,18 @@ public static partial class OpenIddictServerHandlers
         /// </summary>
         public sealed class ValidateTokenEntry : IOpenIddictServerHandler<ValidateTokenContext>
         {
+            private readonly IOpenIddictAuthorizationManager _authorizationManager;
             private readonly IOpenIddictTokenManager _tokenManager;
 
             public ValidateTokenEntry() => throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-            public ValidateTokenEntry(IOpenIddictTokenManager tokenManager)
-                => _tokenManager = tokenManager ?? throw new ArgumentNullException(nameof(tokenManager));
+            public ValidateTokenEntry(
+                IOpenIddictAuthorizationManager authorizationManager,
+                IOpenIddictTokenManager tokenManager)
+            {
+                _authorizationManager = authorizationManager ?? throw new ArgumentNullException(nameof(authorizationManager));
+                _tokenManager = tokenManager ?? throw new ArgumentNullException(nameof(tokenManager));
+            }
 
             /// <summary>
             /// Gets the default descriptor definition assigned to this handler.
@@ -1242,10 +1248,11 @@ public static partial class OpenIddictServerHandlers
                     throw new InvalidOperationException(SR.GetResourceString(SR.ID0021));
 
                 // If the token is already marked as redeemed, this may indicate that it was compromised.
-                // In this case, revoke the entire chain of tokens associated with the authorization, if one was attached to the token.
+                // In this case, revoke the entire chain of tokens associated with the
+                // authorization (if one was attached to the token) and the authorization itself.
                 //
                 // Special logic is used to avoid revoking refresh tokens already marked as redeemed to allow for a small leeway.
-                // Note: the authorization itself is not revoked to allow the legitimate client to start a new flow.
+                //
                 // See https://tools.ietf.org/html/rfc6749#section-10.5 for more information.
                 if (await _tokenManager.HasStatusAsync(token, Statuses.Redeemed))
                 {
@@ -1253,6 +1260,28 @@ public static partial class OpenIddictServerHandlers
                     {
                         if (!string.IsNullOrEmpty(context.AuthorizationId))
                         {
+                            // Note: while revoking the authorization may force the user to re-approve the application,
+                            // it is essential to prevent a race condition where a malicious client could use a stolen
+                            // refresh token to obtain new tokens by sending its request at the same exact time as the
+                            // legitimate client: with precise synchronization (e.g if the malicious client is on the
+                            // same machine as the legitimate client), a new token could be issued to the malicious
+                            // client while the existing chain of tokens is being revoked: by revoking the authorization,
+                            // the issued token - which can't be revoked by the token revocation logic - will be rejected
+                            // when trying to redeem it due to the attached authorization no longer being valid.
+                            var authorization = await _authorizationManager.FindByIdAsync(context.AuthorizationId);
+                            if (authorization is not null)
+                            {
+                                if (await _authorizationManager.TryRevokeAsync(authorization))
+                                {
+                                    context.Logger.LogWarning(6304, SR.GetResourceString(SR.ID6304), context.AuthorizationId);
+                                }
+
+                                else
+                                {
+                                    context.Logger.LogWarning(6305, SR.GetResourceString(SR.ID6305), context.AuthorizationId);
+                                }
+                            }
+
                             long? count = null;
 
                             try
