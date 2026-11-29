@@ -2676,9 +2676,9 @@ public static partial class OpenIddictServerHandlers
                 ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
             var token = await manager.FindByIdAsync(identifier, context.CancellationToken);
-            if (token is not null)
+            if (token is not null && !await manager.TryRejectAsync(token, context.CancellationToken))
             {
-                await manager.TryRejectAsync(token, context.CancellationToken);
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0524));
             }
         }
     }
@@ -2728,9 +2728,9 @@ public static partial class OpenIddictServerHandlers
                 ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
             var token = await manager.FindByIdAsync(identifier, context.CancellationToken);
-            if (token is not null)
+            if (token is not null && !await manager.TryRejectAsync(token, context.CancellationToken))
             {
-                await manager.TryRejectAsync(token, context.CancellationToken);
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0524));
             }
         }
     }
@@ -2998,14 +2998,8 @@ public static partial class OpenIddictServerHandlers
                 return;
             }
 
-            // Mark the token as redeemed to prevent future reuses. If the request is a refresh token request, ignore
-            // errors returned while trying to mark the entry as redeemed (that may be caused by concurrent requests).
-            if (context.EndpointType is OpenIddictServerEndpointType.Token && context.Request.IsRefreshTokenGrantType())
-            {
-                await manager.TryRedeemAsync(token, context.CancellationToken);
-            }
-
-            else if (!await manager.TryRedeemAsync(token, context.CancellationToken))
+            // Mark the token as redeemed to prevent future reuses.
+            if (!await manager.TryRedeemAsync(token, context.CancellationToken))
             {
                 context.Reject(
                     error: Errors.InvalidToken,
@@ -5713,7 +5707,15 @@ public static partial class OpenIddictServerHandlers
             }
 
             // Mark the token as redeemed to prevent future reuses.
-            await manager.TryRedeemAsync(token, context.CancellationToken);
+            if (!await manager.TryRedeemAsync(token, context.CancellationToken))
+            {
+                context.Reject(
+                    error: Errors.InvalidToken,
+                    description: SR.GetResourceString(SR.ID2013),
+                    uri: SR.FormatID8000(SR.ID2013));
+
+                return;
+            }
         }
     }
 
