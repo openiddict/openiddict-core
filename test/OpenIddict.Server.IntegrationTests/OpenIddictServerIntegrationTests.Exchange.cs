@@ -3962,6 +3962,9 @@ public abstract partial class OpenIddictServerIntegrationTests
             mock.Setup(manager => manager.GetRedemptionDateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(TimeProvider.System.GetUtcNow() - TimeSpan.FromMinutes(1));
 
+            mock.Setup(manager => manager.TryRedeemAsync(token, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
             mock.Setup(manager => manager.CreateAsync(It.IsAny<OpenIddictTokenDescriptor>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new OpenIddictToken());
         });
@@ -4302,9 +4305,20 @@ public abstract partial class OpenIddictServerIntegrationTests
     public async Task HandleTokenRequest_DoesNotRevokeTokensWhenRefreshTokenIsAlreadyRedeemedAndCanBeReused()
     {
         // Arrange
+        var authorization = new OpenIddictAuthorization();
+
         ImmutableArray<OpenIddictToken> tokens = [new(), new(), new()];
 
-        var manager = CreateTokenManager(mock =>
+        var authorizationManager = CreateAuthorizationManager(mock =>
+        {
+            mock.Setup(manager => manager.FindByIdAsync("18D15F73-BE2B-6867-DC01-B3C1E8AFDED0", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(authorization);
+
+            mock.Setup(manager => manager.HasStatusAsync(authorization, Statuses.Valid, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+        });
+
+        var tokenManager = CreateTokenManager(mock =>
         {
             mock.Setup(manager => manager.FindByIdAsync("60FFF7EA-F98E-437B-937E-5073CC313103", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(tokens[0]);
@@ -4332,6 +4346,9 @@ public abstract partial class OpenIddictServerIntegrationTests
 
             mock.Setup(manager => manager.FindByAuthorizationIdAsync("18D15F73-BE2B-6867-DC01-B3C1E8AFDED0", It.IsAny<CancellationToken>()))
                 .Returns(tokens.ToAsyncEnumerable());
+
+            mock.Setup(manager => manager.TryRedeemAsync(tokens[0], It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
 
             mock.Setup(manager => manager.CreateAsync(It.IsAny<OpenIddictTokenDescriptor>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new OpenIddictToken());
@@ -4369,18 +4386,8 @@ public abstract partial class OpenIddictServerIntegrationTests
                     return ValueTask.CompletedTask;
                 }));
 
-            options.Services.AddSingleton(manager);
-
-            options.Services.AddSingleton(CreateAuthorizationManager(mock =>
-            {
-                var authorization = new OpenIddictAuthorization();
-
-                mock.Setup(manager => manager.FindByIdAsync("18D15F73-BE2B-6867-DC01-B3C1E8AFDED0", It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(authorization);
-
-                mock.Setup(manager => manager.HasStatusAsync(authorization, Statuses.Valid, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(true);
-            }));
+            options.Services.AddSingleton(authorizationManager);
+            options.Services.AddSingleton(tokenManager);
         });
 
         await using var client = await server.CreateClientAsync();
@@ -4395,11 +4402,111 @@ public abstract partial class OpenIddictServerIntegrationTests
         // Assert
         Assert.NotNull(response.AccessToken);
 
-        Mock.Get(manager).Verify(manager => manager.FindByIdAsync("60FFF7EA-F98E-437B-937E-5073CC313103", It.IsAny<CancellationToken>()), Times.AtLeastOnce());
-        Mock.Get(manager).Verify(manager => manager.HasStatusAsync(tokens[0], Statuses.Redeemed, It.IsAny<CancellationToken>()), Times.Once());
-        Mock.Get(manager).Verify(manager => manager.TryRevokeAsync(tokens[0], It.IsAny<CancellationToken>()), Times.Never());
-        Mock.Get(manager).Verify(manager => manager.TryRevokeAsync(tokens[1], It.IsAny<CancellationToken>()), Times.Never());
-        Mock.Get(manager).Verify(manager => manager.TryRevokeAsync(tokens[2], It.IsAny<CancellationToken>()), Times.Never());
+        Mock.Get(tokenManager).Verify(manager => manager.FindByIdAsync("60FFF7EA-F98E-437B-937E-5073CC313103", It.IsAny<CancellationToken>()), Times.AtLeastOnce());
+        Mock.Get(tokenManager).Verify(manager => manager.HasStatusAsync(tokens[0], Statuses.Redeemed, It.IsAny<CancellationToken>()), Times.Once());
+        Mock.Get(tokenManager).Verify(manager => manager.RevokeByAuthorizationIdAsync("18D15F73-BE2B-6867-DC01-B3C1E8AFDED0", It.IsAny<CancellationToken>()), Times.Never());
+        Mock.Get(authorizationManager).Verify(manager => manager.TryRevokeAsync(authorization, It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task HandleTokenRequest_RevokesAuthorizationWhenRefreshTokenIsReplayed()
+    {
+        // Arrange
+        var authorization = new OpenIddictAuthorization();
+
+        ImmutableArray<OpenIddictToken> tokens = [new(), new()];
+
+        var authorizationManager = CreateAuthorizationManager(mock =>
+        {
+            mock.Setup(manager => manager.FindByIdAsync("authorization", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(authorization);
+
+            mock.Setup(manager => manager.TryRevokeAsync(authorization, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            mock.Setup(manager => manager.HasStatusAsync(authorization, Statuses.Valid, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+        });
+
+        var tokenManager = CreateTokenManager(mock =>
+        {
+            mock.Setup(manager => manager.FindByIdAsync("redeemed", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(tokens[0]);
+
+            mock.Setup(manager => manager.FindByIdAsync("valid", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(tokens[1]);
+
+            mock.Setup(manager => manager.GetIdAsync(tokens[0], It.IsAny<CancellationToken>()))
+                .ReturnsAsync("redeemed");
+
+            mock.Setup(manager => manager.GetIdAsync(tokens[1], It.IsAny<CancellationToken>()))
+                .ReturnsAsync("valid");
+
+            mock.Setup(manager => manager.GetTypeAsync(It.IsAny<OpenIddictToken>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(TokenTypeIdentifiers.RefreshToken);
+
+            mock.Setup(manager => manager.GetAuthorizationIdAsync(It.IsAny<OpenIddictToken>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("authorization");
+
+            mock.Setup(manager => manager.HasStatusAsync(tokens[0], Statuses.Redeemed, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            mock.Setup(manager => manager.HasStatusAsync(tokens[1], Statuses.Valid, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetRefreshTokenReuseLeeway(leeway: null);
+
+            options.AddEventHandler<ValidateTokenContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
+                        .SetTokenType(TokenTypeIdentifiers.RefreshToken)
+                        .SetTokenId(context.Token)
+                        .SetAuthorizationId("authorization")
+                        .SetClaim(Claims.Subject, "Bob le Bricoleur");
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(ValidateIdentityModelToken.Descriptor.Order - 500);
+            });
+
+            options.Services.AddSingleton(authorizationManager);
+            options.Services.AddSingleton(tokenManager);
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var replay = await client.PostAsync("/connect/token", new OpenIddictRequest
+        {
+            GrantType = GrantTypes.RefreshToken,
+            RefreshToken = "redeemed"
+        });
+
+        var subsequent = await client.PostAsync("/connect/token", new OpenIddictRequest
+        {
+            GrantType = GrantTypes.RefreshToken,
+            RefreshToken = "valid"
+        });
+
+        // Assert
+        Assert.Equal(Errors.InvalidGrant, replay.Error);
+        Assert.Equal(SR.GetResourceString(SR.ID2012), replay.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2012), replay.ErrorUri);
+        Assert.Equal(Errors.InvalidGrant, subsequent.Error);
+        Assert.Equal(SR.GetResourceString(SR.ID2022), subsequent.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2022), subsequent.ErrorUri);
+
+        Mock.Get(authorizationManager).Verify(manager => manager.TryRevokeAsync(authorization, It.IsAny<CancellationToken>()), Times.Once());
+        Mock.Get(tokenManager).Verify(manager => manager.RevokeByAuthorizationIdAsync("authorization", It.IsAny<CancellationToken>()), Times.Once());
+        Mock.Get(tokenManager).Verify(manager => manager.HasStatusAsync(tokens[1], Statuses.Valid, It.IsAny<CancellationToken>()), Times.Once());
+        Mock.Get(tokenManager).Verify(manager => manager.TryRedeemAsync(tokens[1], It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Fact]

@@ -1199,29 +1199,55 @@ public static partial class OpenIddictServerHandlers
                 Debug.Assert(context.Principal is { Identity: ClaimsIdentity }, SR.GetResourceString(SR.ID4006));
                 Debug.Assert(!string.IsNullOrEmpty(context.TokenId), SR.GetResourceString(SR.ID4017));
 
-                var manager = context.ServiceProvider.GetService<IOpenIddictTokenManager>()
+                var authorizationManager = context.ServiceProvider.GetService<IOpenIddictAuthorizationManager>()
                     ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                var token = await manager.FindByIdAsync(context.TokenId, context.CancellationToken)
+                var tokenManager = context.ServiceProvider.GetService<IOpenIddictTokenManager>()
+                    ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
+
+                var token = await tokenManager.FindByIdAsync(context.TokenId, context.CancellationToken)
                     ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0021));
 
                 // If the token is already marked as redeemed, this may indicate that it was compromised.
-                // In this case, revoke the entire chain of tokens associated with the authorization, if one was attached to the token.
+                // In this case, revoke the entire chain of tokens associated with the
+                // authorization (if one was attached to the token) and the authorization itself.
                 //
                 // Special logic is used to avoid revoking refresh tokens already marked as redeemed to allow for a small leeway.
-                // Note: the authorization itself is not revoked to allow the legitimate client to start a new flow.
+                //
                 // See https://tools.ietf.org/html/rfc6749#section-10.5 for more information.
-                if (await manager.HasStatusAsync(token, Statuses.Redeemed, context.CancellationToken))
+                if (await tokenManager.HasStatusAsync(token, Statuses.Redeemed, context.CancellationToken))
                 {
                     if (!context.Principal.HasTokenType(TokenTypeIdentifiers.RefreshToken) || !await IsReusableAsync(token))
                     {
                         if (!string.IsNullOrEmpty(context.AuthorizationId))
                         {
+                            // Note: while revoking the authorization may force the user to re-approve the application,
+                            // it is essential to prevent a race condition where a malicious client could use a stolen
+                            // refresh token to obtain new tokens by sending its request at the same exact time as the
+                            // legitimate client: with precise synchronization (e.g if the malicious client is on the
+                            // same machine as the legitimate client), a new token could be issued to the malicious
+                            // client while the existing chain of tokens is being revoked: by revoking the authorization,
+                            // the issued token - which can't be revoked by the token revocation logic - will be rejected
+                            // when trying to redeem it due to the attached authorization no longer being valid.
+                            var authorization = await authorizationManager.FindByIdAsync(context.AuthorizationId, context.CancellationToken);
+                            if (authorization is not null)
+                            {
+                                if (await authorizationManager.TryRevokeAsync(authorization, context.CancellationToken))
+                                {
+                                    context.Logger.LogWarning(6304, SR.GetResourceString(SR.ID6304), context.AuthorizationId);
+                                }
+
+                                else
+                                {
+                                    context.Logger.LogWarning(6305, SR.GetResourceString(SR.ID6305), context.AuthorizationId);
+                                }
+                            }
+
                             long? count = null;
 
                             try
                             {
-                                count = await manager.RevokeByAuthorizationIdAsync(context.AuthorizationId, context.CancellationToken);
+                                count = await tokenManager.RevokeByAuthorizationIdAsync(context.AuthorizationId, context.CancellationToken);
                             }
 
                             catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
@@ -1268,7 +1294,7 @@ public static partial class OpenIddictServerHandlers
                 }
 
                 // If the token is not marked as valid yet, return an authorization_pending error.
-                if (await manager.HasStatusAsync(token, Statuses.Inactive, context.CancellationToken))
+                if (await tokenManager.HasStatusAsync(token, Statuses.Inactive, context.CancellationToken))
                 {
                     context.Logger.LogInformation(6003, SR.GetResourceString(SR.ID6003), context.TokenId);
 
@@ -1281,7 +1307,7 @@ public static partial class OpenIddictServerHandlers
                 }
 
                 // If the token is marked as rejected, return an access_denied error.
-                if (await manager.HasStatusAsync(token, Statuses.Rejected, context.CancellationToken))
+                if (await tokenManager.HasStatusAsync(token, Statuses.Rejected, context.CancellationToken))
                 {
                     context.Logger.LogInformation(6004, SR.GetResourceString(SR.ID6004), context.TokenId);
 
@@ -1293,7 +1319,7 @@ public static partial class OpenIddictServerHandlers
                     return;
                 }
 
-                if (!await manager.HasStatusAsync(token, Statuses.Valid, context.CancellationToken))
+                if (!await tokenManager.HasStatusAsync(token, Statuses.Valid, context.CancellationToken))
                 {
                     context.Logger.LogInformation(6005, SR.GetResourceString(SR.ID6005), context.TokenId);
 
@@ -1333,7 +1359,7 @@ public static partial class OpenIddictServerHandlers
                         return false;
                     }
 
-                    var date = await manager.GetRedemptionDateAsync(token, context.CancellationToken);
+                    var date = await tokenManager.GetRedemptionDateAsync(token, context.CancellationToken);
                     if (date is null || context.Options.TimeProvider.GetUtcNow() <
                         date + context.Options.RefreshTokenReuseLeeway)
                     {

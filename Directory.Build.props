@@ -184,11 +184,6 @@
     <Serviceable>false</Serviceable>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('src/')) Or
-                             $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('test/')) ">
-    <IncludeInternalExtensions Condition=" '$(IncludeInternalExtensions)' == '' ">true</IncludeInternalExtensions>
-  </PropertyGroup>
-
   <PropertyGroup Condition=" $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('test/')) ">
     <IsTestProject>true</IsTestProject>
     <IsShipping>false</IsShipping>
@@ -198,6 +193,11 @@
     <ProjectCapability Include="DynamicDependentFile" />
     <ProjectCapability Include="DynamicFileNesting" />
   </ItemGroup>
+
+  <PropertyGroup Condition=" $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('src/')) Or
+                             $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('test/')) ">
+    <IncludeInternalExtensions Condition=" '$(IncludeInternalExtensions)' == '' ">true</IncludeInternalExtensions>
+  </PropertyGroup>
 
   <ItemGroup Condition=" '$(IncludeInternalExtensions)' == 'true' ">
     <Compile Include="$(MSBuildThisFileDirectory)shared\OpenIddict.Extensions\*.cs" Visible="false" />
