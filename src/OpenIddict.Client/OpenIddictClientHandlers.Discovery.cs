@@ -283,7 +283,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.AuthorizationEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -333,7 +335,9 @@ public static partial class OpenIddictClientHandlers
                     return ValueTask.CompletedTask;
                 }
 
-                if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                // endpoint URIs and are rejected here, independently of how they are later used.
+                if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                 {
                     context.Reject(
                         error: Errors.ServerError,
@@ -372,7 +376,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.DeviceAuthorizationEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -412,7 +418,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.IntrospectionEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -452,7 +460,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.EndSessionEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -492,8 +502,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.DeviceAuthorizationEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsDeviceAuthorizationEndpoint = uri;
                 }
@@ -525,8 +537,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.IntrospectionEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsIntrospectionEndpoint = uri;
                 }
@@ -557,8 +571,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.PushedAuthorizationRequestEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsPushedAuthorizationEndpoint = uri;
                 }
@@ -590,8 +606,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.RevocationEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsRevocationEndpoint = uri;
                 }
@@ -623,8 +641,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.TokenEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsTokenEndpoint = uri;
                 }
@@ -656,8 +676,10 @@ public static partial class OpenIddictClientHandlers
 
                 // Note: as recommended by the specification, values present in the "mtls_endpoint_aliases" node
                 // that can't be recognized as OAuth 2.0 endpoints or are not valid URIs are simply ignored.
+                //
+                // File URIs (e.g file://server/share/file or C:\path\to\file) are never valid endpoint URIs.
                 var endpoint = (string?) context.Response[Metadata.MtlsEndpointAliases]?[Metadata.UserInfoEndpoint];
-                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri))
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
                 {
                     context.Configuration.MtlsUserInfoEndpoint = uri;
                 }
@@ -689,7 +711,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.PushedAuthorizationRequestEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -729,7 +753,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.RevocationEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -769,7 +795,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.TokenEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,
@@ -809,7 +837,9 @@ public static partial class OpenIddictClientHandlers
                 var endpoint = (string?) context.Response[Metadata.UserInfoEndpoint];
                 if (!string.IsNullOrEmpty(endpoint))
                 {
-                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || OpenIddictHelpers.IsImplicitFileUri(uri))
+                    // Note: file URIs (e.g file://server/share/file or C:\path\to\file) are never valid
+                    // endpoint URIs and are rejected here, independently of how they are later used.
+                    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || uri.IsFile)
                     {
                         context.Reject(
                             error: Errors.ServerError,

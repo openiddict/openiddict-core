@@ -1786,6 +1786,9 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   <data name="ID0524" xml:space="preserve">
     <value>An unknown error occurred while trying to mark a device or user code as rejected.</value>
   </data>
+  <data name="ID0525" xml:space="preserve">
+    <value>The '{0}' URI cannot be opened using the system browser as it doesn't use the HTTP or HTTPS scheme.</value>
+  </data>
   <data name="ID2000" xml:space="preserve">
     <value>The security token is missing.</value>
   </data>
