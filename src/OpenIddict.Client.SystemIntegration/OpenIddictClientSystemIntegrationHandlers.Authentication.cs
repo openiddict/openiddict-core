@@ -535,6 +535,15 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                         static parameter => parameter.Key,
                         static parameter => (StringValues) parameter.Value));
 
+                // Note: the authorization endpoint URI is typically resolved from the server configuration
+                // document. Since the operating system launchers used below are able to start any registered
+                // protocol handler or open local or remote files, only HTTP and HTTPS URIs are allowed here.
+                if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp,  StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(SR.FormatID0525(Metadata.AuthorizationEndpoint));
+                }
+
                 if (OperatingSystem.IsWindows())
                 {
                     // Note: on Windows, multiple application models exist and must be supported to cover most scenarios:
