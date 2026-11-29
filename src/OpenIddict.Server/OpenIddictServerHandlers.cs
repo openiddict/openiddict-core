@@ -2742,9 +2742,9 @@ public static partial class OpenIddictServerHandlers
             }
 
             var token = await _tokenManager.FindByIdAsync(identifier);
-            if (token is not null)
+            if (token is not null && !await _tokenManager.TryRejectAsync(token))
             {
-                await _tokenManager.TryRejectAsync(token);
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0524));
             }
         }
     }
@@ -2798,9 +2798,9 @@ public static partial class OpenIddictServerHandlers
             }
 
             var token = await _tokenManager.FindByIdAsync(identifier);
-            if (token is not null)
+            if (token is not null && !await _tokenManager.TryRejectAsync(token))
             {
-                await _tokenManager.TryRejectAsync(token);
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0524));
             }
         }
     }
@@ -3072,14 +3072,8 @@ public static partial class OpenIddictServerHandlers
                 return;
             }
 
-            // Mark the token as redeemed to prevent future reuses. If the request is a refresh token request, ignore
-            // errors returned while trying to mark the entry as redeemed (that may be caused by concurrent requests).
-            if (context.EndpointType is OpenIddictServerEndpointType.Token && context.Request.IsRefreshTokenGrantType())
-            {
-                await _tokenManager.TryRedeemAsync(token);
-            }
-
-            else if (!await _tokenManager.TryRedeemAsync(token))
+            // Mark the token as redeemed to prevent future reuses.
+            if (!await _tokenManager.TryRedeemAsync(token))
             {
                 context.Reject(
                     error: Errors.InvalidToken,
@@ -5915,7 +5909,15 @@ public static partial class OpenIddictServerHandlers
             }
 
             // Mark the token as redeemed to prevent future reuses.
-            await _tokenManager.TryRedeemAsync(token);
+            if (!await _tokenManager.TryRedeemAsync(token))
+            {
+                context.Reject(
+                    error: Errors.InvalidToken,
+                    description: SR.GetResourceString(SR.ID2013),
+                    uri: SR.FormatID8000(SR.ID2013));
+
+                return;
+            }
         }
     }
 
