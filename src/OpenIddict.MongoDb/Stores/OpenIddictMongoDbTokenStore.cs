@@ -435,6 +435,7 @@ public class OpenIddictMongoDbTokenStore<
         var collection = database.GetCollection<TToken>(Options.CurrentValue.TokensCollectionName);
 
         var result = 0L;
+        var now = Options.CurrentValue.TimeProvider.GetUtcNow().UtcDateTime;
 
         // Note: directly deleting the resulting set of an aggregate query is not supported by MongoDB.
         // To work around this limitation, the token identifiers are stored in an intermediate list
@@ -446,13 +447,13 @@ public class OpenIddictMongoDbTokenStore<
                                       on token.AuthorizationId equals authorization.Id into authorizations
                    where token.CreationDate < threshold.UtcDateTime
                    where (token.Status != Statuses.Inactive && token.Status != Statuses.Valid) ||
-                          token.ExpirationDate < DateTime.UtcNow ||
-                          authorizations.Any(token => token.Status != Statuses.Valid)
-                   select token.Id).ToListAsync(cancellationToken);
+                          token.ExpirationDate < now ||
+                          authorizations.Any(static authorization => authorization.Status != Statuses.Valid)
+                   select token.Id).Take(1_000_000).ToListAsync(cancellationToken);
 
         // Note: to avoid generating delete requests with very large filters, chunking is used here and the
         // maximum number of elements that can be removed by a single call to PruneAsync() is deliberately limited.
-        foreach (var chunk in identifiers.Take(1_000_000).Chunk(1_000))
+        foreach (var chunk in identifiers.Chunk(1_000))
         {
             // Note: Enumerable.Contains() is deliberately used without the extension method syntax to ensure the
             // span-based MemoryExtensions.Contains() API (which is not supported by MongoDB) is not used instead.
@@ -492,7 +493,9 @@ public class OpenIddictMongoDbTokenStore<
 
         return (await collection.UpdateManyAsync(
             filter           : filter,
-            update           : Builders<TToken>.Update.Set(token => token.Status, Statuses.Revoked),
+            update           : Builders<TToken>.Update
+                .Set(token => token.Status, Statuses.Revoked)
+                .Set(token => token.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
@@ -507,7 +510,9 @@ public class OpenIddictMongoDbTokenStore<
 
         return (await collection.UpdateManyAsync(
             filter           : token => token.ApplicationId == ObjectId.Parse(identifier),
-            update           : Builders<TToken>.Update.Set(token => token.Status, Statuses.Revoked),
+            update           : Builders<TToken>.Update
+                .Set(token => token.Status, Statuses.Revoked)
+                .Set(token => token.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
@@ -522,7 +527,9 @@ public class OpenIddictMongoDbTokenStore<
 
         return (await collection.UpdateManyAsync(
             filter           : token => token.AuthorizationId == ObjectId.Parse(identifier),
-            update           : Builders<TToken>.Update.Set(token => token.Status, Statuses.Revoked),
+            update           : Builders<TToken>.Update
+                .Set(token => token.Status, Statuses.Revoked)
+                .Set(token => token.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
@@ -537,7 +544,9 @@ public class OpenIddictMongoDbTokenStore<
 
         return (await collection.UpdateManyAsync(
             filter           : token => token.Subject == subject,
-            update           : Builders<TToken>.Update.Set(token => token.Status, Statuses.Revoked),
+            update           : Builders<TToken>.Update
+                .Set(token => token.Status, Statuses.Revoked)
+                .Set(token => token.ConcurrencyToken, Guid.NewGuid().ToString()),
             options          : null,
             cancellationToken: cancellationToken)).MatchedCount;
     }
