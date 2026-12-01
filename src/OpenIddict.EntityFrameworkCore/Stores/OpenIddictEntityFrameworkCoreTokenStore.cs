@@ -743,9 +743,16 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
 #if SUPPORTS_BULK_DBSET_OPERATIONS
         if (!Options.CurrentValue.DisableBulkOperations)
         {
+            // Note: on Entity Framework Core <10.0, the ExecuteUpdateAsync() method takes an
+            // expression tree as an argument, which requires that all methods called in the lambda
+            // be supported by the database provider: since Guid.NewGuid().ToString() is not recognized
+            // by the SQLite provider, the concurrency token must be generated outside of the lambda.
+
+            var concurrencyToken = Guid.NewGuid().ToString();
+
             return await query.ExecuteUpdateAsync(entity => entity
                 .SetProperty(token => token.Status, Statuses.Revoked)
-                .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
+                .SetProperty(token => token.ConcurrencyToken, concurrencyToken), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -798,13 +805,20 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
 #if SUPPORTS_BULK_DBSET_OPERATIONS
         if (!Options.CurrentValue.DisableBulkOperations)
         {
+            // Note: on Entity Framework Core <10.0, the ExecuteUpdateAsync() method takes an
+            // expression tree as an argument, which requires that all methods called in the lambda
+            // be supported by the database provider: since Guid.NewGuid().ToString() is not recognized
+            // by the SQLite provider, the concurrency token must be generated outside of the lambda.
+
+            var concurrencyToken = Guid.NewGuid().ToString();
+
             return await (
                 from token in context.Set<TToken>()
                 where token.Application!.Id!.Equals(key)
                 where token.Status != Statuses.Revoked
                 select token).ExecuteUpdateAsync(entity => entity
                     .SetProperty(token => token.Status, Statuses.Revoked)
-                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
+                    .SetProperty(token => token.ConcurrencyToken, concurrencyToken), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -870,13 +884,20 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
 #if SUPPORTS_BULK_DBSET_OPERATIONS
         if (!Options.CurrentValue.DisableBulkOperations)
         {
+            // Note: on Entity Framework Core <10.0, the ExecuteUpdateAsync() method takes an
+            // expression tree as an argument, which requires that all methods called in the lambda
+            // be supported by the database provider: since Guid.NewGuid().ToString() is not recognized
+            // by the SQLite provider, the concurrency token must be generated outside of the lambda.
+
+            var concurrencyToken = Guid.NewGuid().ToString();
+
             return await (
                 from token in context.Set<TToken>()
                 where token.Authorization!.Id!.Equals(key)
                 where token.Status != Statuses.Revoked
                 select token).ExecuteUpdateAsync(entity => entity
                     .SetProperty(token => token.Status, Statuses.Revoked)
-                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
+                    .SetProperty(token => token.ConcurrencyToken, concurrencyToken), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
@@ -941,13 +962,20 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
 #if SUPPORTS_BULK_DBSET_OPERATIONS
         if (!Options.CurrentValue.DisableBulkOperations)
         {
+            // Note: on Entity Framework Core <10.0, the ExecuteUpdateAsync() method takes an
+            // expression tree as an argument, which requires that all methods called in the lambda
+            // be supported by the database provider: since Guid.NewGuid().ToString() is not recognized
+            // by the SQLite provider, the concurrency token must be generated outside of the lambda.
+
+            var concurrencyToken = Guid.NewGuid().ToString();
+
             return await (
                 from token in context.Set<TToken>()
                 where token.Subject == subject
                 where token.Status != Statuses.Revoked
                 select token).ExecuteUpdateAsync(entity => entity
                     .SetProperty(token => token.Status, Statuses.Revoked)
-                    .SetProperty(token => token.ConcurrencyToken, Guid.NewGuid().ToString()), cancellationToken);
+                    .SetProperty(token => token.ConcurrencyToken, concurrencyToken), cancellationToken);
 
             // Note: calling DbContext.SaveChangesAsync() is not necessary
             // with bulk update operations as they are executed immediately.
