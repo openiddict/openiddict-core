@@ -6,7 +6,7 @@
     <PatchVersion>0</PatchVersion>
     <VersionPrefix>$(MajorVersion).$(MinorVersion).$(PatchVersion)</VersionPrefix>
     <PreReleaseVersionLabel>preview</PreReleaseVersionLabel>
-    <PreReleaseVersionIteration>8</PreReleaseVersionIteration>
+    <PreReleaseVersionIteration>9</PreReleaseVersionIteration>
     <VersionSuffix Condition=" '$(VersionSuffix)' == '' And '$(PreReleaseVersionLabel)' != '' And '$(ContinuousIntegrationBuild)' != 'true' ">dev</VersionSuffix>
     <VersionSuffix Condition=" '$(VersionSuffix)' == '' And '$(PreReleaseVersionLabel)' != '' And '$(ContinuousIntegrationBuild)' == 'true' ">ci</VersionSuffix>
   </PropertyGroup>
