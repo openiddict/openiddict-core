@@ -12,7 +12,7 @@
 
   <ItemGroup Label="Package versions for all targets">
     <GlobalPackageReference Include="Meziantou.Analyzer"                            Version="3.0.316"         />
-    <GlobalPackageReference Include="Meziantou.Polyfill"                            Version="1.0.169"         />
+    <GlobalPackageReference Include="Meziantou.Polyfill"                            Version="1.0.174"         />
   </ItemGroup>
 
   <!--
