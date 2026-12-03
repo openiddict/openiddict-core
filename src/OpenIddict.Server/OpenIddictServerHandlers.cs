@@ -2991,12 +2991,18 @@ public static partial class OpenIddictServerHandlers
     /// </summary>
     public sealed class RedeemTokenEntry : IOpenIddictServerHandler<ProcessSignInContext>
     {
+        private readonly IOpenIddictAuthorizationManager _authorizationManager;
         private readonly IOpenIddictTokenManager _tokenManager;
 
         public RedeemTokenEntry() => throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-        public RedeemTokenEntry(IOpenIddictTokenManager tokenManager)
-            => _tokenManager = tokenManager ?? throw new ArgumentNullException(nameof(tokenManager));
+        public RedeemTokenEntry(
+            IOpenIddictAuthorizationManager authorizationManager,
+            IOpenIddictTokenManager tokenManager)
+        {
+            _authorizationManager = authorizationManager ?? throw new ArgumentNullException(nameof(authorizationManager));
+            _tokenManager = tokenManager ?? throw new ArgumentNullException(nameof(tokenManager));
+        }
 
         /// <summary>
         /// Gets the default descriptor definition assigned to this handler.
@@ -3072,9 +3078,58 @@ public static partial class OpenIddictServerHandlers
                 return;
             }
 
+            // Note: the token entry was validated earlier in the pipeline, but a concurrent request may have
+            // redeemed the same token since then. To prevent a token from being redeemed multiple times,
+            // the status of the token entry is checked again before trying to mark it as redeemed.
+            //
+            // As when validating the token entry, special logic is used for refresh tokens to allow for a small leeway.
+            var reusable = principal.HasTokenType(TokenTypeIdentifiers.RefreshToken) && await IsReusableAsync(token);
+
             // Mark the token as redeemed to prevent future reuses.
-            if (!await _tokenManager.TryRedeemAsync(token))
+            if ((await _tokenManager.HasStatusAsync(token, Statuses.Redeemed, context.CancellationToken) && !reusable) ||
+                !await _tokenManager.TryRedeemAsync(token, context.CancellationToken))
             {
+                // If the token was already redeemed or couldn't be marked as redeemed (e.g because it was concurrently
+                // redeemed by another request), this may indicate that it was compromised. In this case, revoke the
+                // authorization (if one was attached to the token) and the entire chain of tokens associated with it,
+                // exactly like what's done when a token already marked as redeemed is received by the server.
+                var authorizationId = principal.GetAuthorizationId();
+                if (!reusable && !string.IsNullOrEmpty(authorizationId))
+                {
+                    var authorization = await _authorizationManager.FindByIdAsync(authorizationId, context.CancellationToken);
+                    if (authorization is not null)
+                    {
+                        if (await _authorizationManager.TryRevokeAsync(authorization, context.CancellationToken))
+                        {
+                            context.Logger.LogWarning(6304, SR.GetResourceString(SR.ID6304), authorizationId);
+                        }
+
+                        else
+                        {
+                            context.Logger.LogWarning(6305, SR.GetResourceString(SR.ID6305), authorizationId);
+                        }
+                    }
+
+                    long? count = null;
+
+                    try
+                    {
+                        count = await _tokenManager.RevokeByAuthorizationIdAsync(authorizationId, context.CancellationToken);
+                    }
+
+                    catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
+                    {
+                        context.Logger.LogWarning(6229, exception, SR.GetResourceString(SR.ID6229), authorizationId);
+                    }
+
+                    if (count is not null)
+                    {
+                        context.Logger.LogWarning(6228, SR.GetResourceString(SR.ID6228), count, authorizationId);
+                    }
+                }
+
+                context.Logger.LogInformation(6002, SR.GetResourceString(SR.ID6002), identifier);
+
                 context.Reject(
                     error: Errors.InvalidToken,
                     description: principal.GetTokenType() switch
@@ -3095,6 +3150,25 @@ public static partial class OpenIddictServerHandlers
                     });
 
                 return;
+            }
+
+            async ValueTask<bool> IsReusableAsync(object token)
+            {
+                // If the reuse leeway was set to null, return false to indicate
+                // that the refresh token is already redeemed and cannot be reused.
+                if (context.Options.RefreshTokenReuseLeeway is null)
+                {
+                    return false;
+                }
+
+                var date = await _tokenManager.GetRedemptionDateAsync(token, context.CancellationToken);
+                if (date is null || context.Options.TimeProvider.GetUtcNow() <
+                    date + context.Options.RefreshTokenReuseLeeway)
+                {
+                    return true;
+                }
+
+                return false;
             }
         }
     }
