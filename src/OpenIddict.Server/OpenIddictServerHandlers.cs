@@ -3077,9 +3077,9 @@ public static partial class OpenIddictServerHandlers
 
             async ValueTask<bool> IsReusableAsync(object token)
             {
-                // If the reuse leeway was set to null, return false to indicate
+                // If the reuse leeway was set to zero, return false to indicate
                 // that the refresh token is already redeemed and cannot be reused.
-                if (context.Options.RefreshTokenReuseLeeway is null)
+                if (context.Options.RefreshTokenReuseLeeway == TimeSpan.Zero)
                 {
                     return false;
                 }

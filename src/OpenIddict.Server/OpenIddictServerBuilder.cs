@@ -1746,7 +1746,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The access token lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetAccessTokenLifetime(TimeSpan? lifetime)
-        => Configure(options => options.AccessTokenLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.AccessTokenLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the authorization code lifetime, after which client applications
@@ -1757,7 +1764,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The authorization code lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetAuthorizationCodeLifetime(TimeSpan? lifetime)
-        => Configure(options => options.AuthorizationCodeLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.AuthorizationCodeLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the device code lifetime, after which client applications are unable to
@@ -1768,7 +1782,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The authorization code lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetDeviceCodeLifetime(TimeSpan? lifetime)
-        => Configure(options => options.DeviceCodeLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.DeviceCodeLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the identity token lifetime, after which client
@@ -1778,7 +1799,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The identity token lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetIdentityTokenLifetime(TimeSpan? lifetime)
-        => Configure(options => options.IdentityTokenLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.IdentityTokenLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the issued token lifetime, which is used as a fallback value when the
@@ -1788,7 +1816,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The issued token lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetIssuedTokenLifetime(TimeSpan? lifetime)
-        => Configure(options => options.IssuedTokenLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.IssuedTokenLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the refresh token lifetime, after which client applications must get
@@ -1800,7 +1835,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The refresh token lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetRefreshTokenLifetime(TimeSpan? lifetime)
-        => Configure(options => options.RefreshTokenLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.RefreshTokenLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the refresh token reuse leeway, during which rolling refresh tokens marked
@@ -1808,8 +1850,12 @@ public sealed class OpenIddictServerBuilder
     /// </summary>
     /// <param name="leeway">The refresh token reuse interval.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
-    public OpenIddictServerBuilder SetRefreshTokenReuseLeeway(TimeSpan? leeway)
-        => Configure(options => options.RefreshTokenReuseLeeway = leeway);
+    public OpenIddictServerBuilder SetRefreshTokenReuseLeeway(TimeSpan leeway)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(leeway, TimeSpan.Zero);
+
+        return Configure(options => options.RefreshTokenReuseLeeway = leeway);
+    }
 
     /// <summary>
     /// Sets the charset used by OpenIddict to generate random user codes.
@@ -1891,7 +1937,14 @@ public sealed class OpenIddictServerBuilder
     /// <param name="lifetime">The authorization code lifetime.</param>
     /// <returns>The <see cref="OpenIddictServerBuilder"/> instance.</returns>
     public OpenIddictServerBuilder SetUserCodeLifetime(TimeSpan? lifetime)
-        => Configure(options => options.UserCodeLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.UserCodeLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the issuer URI, which is used as the value of the "issuer" claim and

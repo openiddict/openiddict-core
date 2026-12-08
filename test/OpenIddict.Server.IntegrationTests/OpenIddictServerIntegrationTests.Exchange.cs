@@ -3811,7 +3811,7 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var server = await CreateServerAsync(options =>
         {
-            options.SetRefreshTokenReuseLeeway(leeway: null);
+            options.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
@@ -4157,7 +4157,7 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var server = await CreateServerAsync(options =>
         {
-            options.SetRefreshTokenReuseLeeway(leeway: null);
+            options.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
@@ -4457,7 +4457,7 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var server = await CreateServerAsync(options =>
         {
-            options.SetRefreshTokenReuseLeeway(leeway: null);
+            options.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
@@ -5209,7 +5209,7 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var server = await CreateServerAsync(options =>
         {
-            options.SetRefreshTokenReuseLeeway(leeway: null);
+            options.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {

@@ -1394,6 +1394,26 @@ public class OpenIddictClientBuilderTests
     }
 
     [Fact]
+    public void SetClientAssertionLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetClientAssertionLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetStateTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetStateTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
     public void SetClientUri_Uri_ThrowsAnExceptionForNullUri()
     {
         // Arrange

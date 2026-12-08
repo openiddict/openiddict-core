@@ -3444,6 +3444,86 @@ public class OpenIddictServerBuilderTests
     }
 
     [Fact]
+    public void SetAccessTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetAccessTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetAuthorizationCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetAuthorizationCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetDeviceCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetDeviceCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetIdentityTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetIdentityTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetIssuedTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetIssuedTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRefreshTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetRefreshTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetUserCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetUserCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRefreshTokenReuseLeeway_ThrowsAnExceptionForNegativeLeeway()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetRefreshTokenReuseLeeway(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("leeway", exception.ParamName);
+    }
+
+    [Fact]
     public void SetIssuer_ThrowsAnExceptionForNullIssuer()
     {
         // Arrange
