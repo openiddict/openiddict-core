@@ -299,7 +299,10 @@ public sealed class OpenIddictServerOptions
     /// Gets or sets the period of time rolling refresh tokens marked as redeemed can still be
     /// used to make concurrent refresh token requests. The default value is 30 seconds.
     /// </summary>
-    public TimeSpan? RefreshTokenReuseLeeway { get; set; } = TimeSpan.FromSeconds(30);
+    /// <remarks>
+    /// This property can be set to <see cref="TimeSpan.Zero"/> to disable the refresh token reuse leeway.
+    /// </remarks>
+    public TimeSpan RefreshTokenReuseLeeway { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Gets the charset used by OpenIddict to generate random user codes.

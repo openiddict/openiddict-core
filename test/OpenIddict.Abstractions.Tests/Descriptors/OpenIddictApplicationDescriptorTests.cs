@@ -270,6 +270,86 @@ public class OpenIddictApplicationDescriptorTests
     }
 
     [Fact]
+    public void SetAccessTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetAccessTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetAuthorizationCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetAuthorizationCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetDeviceCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetDeviceCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetIdentityTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetIdentityTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetIssuedTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetIssuedTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRefreshTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetRefreshTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRequestTokenLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetRequestTokenLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetUserCodeLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var descriptor = new OpenIddictApplicationDescriptor();
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            descriptor.SetUserCodeLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
     public void RemoveAudiencePermissions_RemovesPermissions()
     {
         // Arrange

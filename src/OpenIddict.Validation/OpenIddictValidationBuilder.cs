@@ -621,7 +621,14 @@ public sealed class OpenIddictValidationBuilder
     /// <param name="lifetime">The access token lifetime.</param>
     /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
     public OpenIddictValidationBuilder SetClientAssertionLifetime(TimeSpan? lifetime)
-        => Configure(options => options.ClientAssertionLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.ClientAssertionLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets a static OpenID Connect server configuration, that will be used to

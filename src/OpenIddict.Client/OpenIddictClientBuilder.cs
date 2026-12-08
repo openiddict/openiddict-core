@@ -1133,7 +1133,14 @@ public sealed class OpenIddictClientBuilder
     /// <param name="lifetime">The access token lifetime.</param>
     /// <returns>The <see cref="OpenIddictClientBuilder"/> instance.</returns>
     public OpenIddictClientBuilder SetClientAssertionLifetime(TimeSpan? lifetime)
-        => Configure(options => options.ClientAssertionLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.ClientAssertionLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the state token lifetime, after which authorization callbacks
@@ -1144,7 +1151,14 @@ public sealed class OpenIddictClientBuilder
     /// <param name="lifetime">The access token lifetime.</param>
     /// <returns>The <see cref="OpenIddictClientBuilder"/> instance.</returns>
     public OpenIddictClientBuilder SetStateTokenLifetime(TimeSpan? lifetime)
-        => Configure(options => options.StateTokenLifetime = lifetime);
+    {
+        if (lifetime is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+        }
+
+        return Configure(options => options.StateTokenLifetime = lifetime);
+    }
 
     /// <summary>
     /// Sets the client URI, which is used as the value of the "issuer" claim.

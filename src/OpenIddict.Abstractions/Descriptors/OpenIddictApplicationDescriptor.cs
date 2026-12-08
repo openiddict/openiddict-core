@@ -172,6 +172,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.AccessToken] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -193,6 +195,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.AuthorizationCode] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -214,6 +218,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.DeviceCode] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -235,6 +241,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.IdentityToken] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -256,6 +264,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.IssuedToken] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -277,6 +287,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.RefreshToken] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -298,6 +310,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.RequestToken] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }
@@ -319,6 +333,8 @@ public class OpenIddictApplicationDescriptor
     {
         if (lifetime is not null)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(lifetime.Value, TimeSpan.Zero, nameof(lifetime));
+
             Settings[OpenIddictConstants.Settings.TokenLifetimes.UserCode] =
                 lifetime.Value.ToString("c", CultureInfo.InvariantCulture);
         }

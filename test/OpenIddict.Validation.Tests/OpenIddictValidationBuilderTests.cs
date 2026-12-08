@@ -859,6 +859,16 @@ public class OpenIddictValidationBuilderTests
     }
 
     [Fact]
+    public void SetClientAssertionLifetime_ThrowsAnExceptionForNegativeLifetime()
+    {
+        var builder = CreateBuilder(CreateServices());
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.SetClientAssertionLifetime(TimeSpan.FromTicks(-1)));
+
+        Assert.Equal("lifetime", exception.ParamName);
+    }
+
+    [Fact]
     public void SetConfiguration_ThrowsAnExceptionForNullConfiguration()
     {
         // Arrange
