@@ -20,6 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using static OpenIddict.Abstractions.OpenIddictExceptions;
 
 #if !NET
 using Org.BouncyCastle.Crypto.Digests;
@@ -5195,7 +5196,26 @@ public static partial class OpenIddictServerHandlers
             descriptor.Status = Statuses.Valid;
             descriptor.Subject = context.DeviceCodePrincipal.GetClaim(Claims.Subject);
 
-            await manager.UpdateAsync(token, descriptor, context.CancellationToken);
+            try
+            {
+                await manager.UpdateAsync(token, descriptor, context.CancellationToken);
+            }
+
+            // Note: a concurrency exception may be thrown if the token entry was concurrently
+            // updated (for instance, if the token entry was revoked immediately after the entry
+            // was created but before the payload was attached): in this case, swallow the exception
+            // and mark the operation as failed to ensure a proper OAuth 2.0 error is returned.
+            catch (ConcurrencyException exception)
+            {
+                context.Logger.LogDebug(6306, exception, SR.GetResourceString(SR.ID6306), identifier);
+
+                context.Reject(
+                    error: Errors.InvalidToken,
+                    description: SR.GetResourceString(SR.ID2019),
+                    uri: SR.FormatID8000(SR.ID2019));
+
+                return;
+            }
 
             context.Logger.LogTrace(6021, SR.GetResourceString(SR.ID6021), await manager.GetIdAsync(token, context.CancellationToken));
         }
