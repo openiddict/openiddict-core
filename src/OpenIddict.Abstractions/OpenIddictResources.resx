@@ -3312,6 +3312,9 @@ This may indicate that the hashed entry is corrupted or malformed.</value>
   <data name="ID6305" xml:space="preserve">
     <value>An attempt to revoke the authorization '{Identifier}' failed.</value>
   </data>
+  <data name="ID6306" xml:space="preserve">
+    <value>A concurrency exception occurred while attaching the payload to the token '{Identifier}'.</value>
+  </data>
   <data name="ID8000" xml:space="preserve">
     <value>https://documentation.openiddict.com/errors/{0}</value>
   </data>

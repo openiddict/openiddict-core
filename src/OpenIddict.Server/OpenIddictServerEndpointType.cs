@@ -62,7 +62,7 @@ public enum OpenIddictServerEndpointType
     DeviceAuthorization = 9,
 
     /// <summary>
-    /// User verification endpoint.
+    /// End-user verification endpoint.
     /// </summary>
     EndUserVerification = 10,
 
