@@ -548,7 +548,11 @@ public static partial class OpenIddictClientWebIntegrationHandlers
                 // https://shopify.dev/docs/apps/auth/oauth/getting-started#step-5-get-an-access-token.
                 ProviderTypes.Shopify when context.GrantType is GrantTypes.AuthorizationCode &&
                     context.Properties[Shopify.Properties.ShopName] is var name =>
-                    new Uri($"https://{name}.myshopify.com/admin/oauth/access_token", UriKind.Absolute),
+                    // The shop name is used as a subdomain and must be strictly validated to ensure it
+                    // cannot be used to alter the host (e.g by injecting dots, slashes or fragments).
+                    name is { Length: > 0 } && name.All(static character => char.IsAsciiLetterOrDigit(character) || character is '-')
+                        ? new UriBuilder(Uri.UriSchemeHttps, name + ".myshopify.com") { Path = "/admin/oauth/access_token" }.Uri
+                        : throw new InvalidOperationException(SR.GetResourceString(SR.ID0526)),
 
                 // Trovo uses a different token endpoint for the refresh token grant.
                 //
@@ -1084,24 +1088,28 @@ public static partial class OpenIddictClientWebIntegrationHandlers
             {
                 // Dailymotion's userinfo endpoint requires sending the user identifier in the URI path.
                 ProviderTypes.Dailymotion when (string?) context.TokenResponse?["uid"] is string identifier
-                    => OpenIddictHelpers.CreateAbsoluteUri(
-                        left : new Uri("https://api.dailymotion.com/user", UriKind.Absolute),
-                        right: new Uri(identifier, UriKind.Relative)),
+                    // Dot segments would be normalized by System.Uri and could be used to escape the base path.
+                    => identifier is { Length: > 0 } and not ("." or "..")
+                        ? new UriBuilder(Uri.UriSchemeHttps, "api.dailymotion.com") { Path = "/user/" + Uri.EscapeDataString(identifier) }.Uri
+                        : throw new InvalidOperationException(SR.GetResourceString(SR.ID0527)),
 
                 // HubSpot doesn't have a static userinfo endpoint but allows retrieving basic information
                 // by using an access token info endpoint that requires sending the token in the URI path.
                 ProviderTypes.HubSpot when
                     (context.BackchannelAccessToken ?? context.FrontchannelAccessToken) is { Length: > 0 } token
-                    => OpenIddictHelpers.CreateAbsoluteUri(
-                        left : new Uri("https://api.hubapi.com/oauth/v1/access-tokens", UriKind.Absolute),
-                        right: new Uri(token, UriKind.Relative)),
+                    // Dot segments would be normalized by System.Uri and could be used to escape the base path.
+                    => token is not ("." or "..")
+                        ? new UriBuilder(Uri.UriSchemeHttps, "api.hubapi.com") { Path = "/oauth/v1/access-tokens/" + Uri.EscapeDataString(token) }.Uri
+                        : throw new InvalidOperationException(SR.GetResourceString(SR.ID0529)),
 
                 // osu! supports specifying a game mode when querying the userinfo endpoint.
                 ProviderTypes.Osu => context.Properties.GetValueOrDefault(Osu.Properties.GameMode) switch
                 {
-                    { Length: > 0 } mode => OpenIddictHelpers.CreateAbsoluteUri(
-                        left : new Uri("https://osu.ppy.sh/api/v2/me", UriKind.Absolute),
-                        right: new Uri(mode, UriKind.Relative)),
+                    // Dot segments would be normalized by System.Uri and could be used to escape the base path.
+                    { Length: > 0 } mode when mode is not ("." or "..") =>
+                        new UriBuilder(Uri.UriSchemeHttps, "osu.ppy.sh") { Path = "/api/v2/me/" + Uri.EscapeDataString(mode) }.Uri,
+
+                    { Length: > 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0528)),
 
                     _ => new Uri("https://osu.ppy.sh/api/v2/me", UriKind.Absolute)
                 },
@@ -1111,7 +1119,8 @@ public static partial class OpenIddictClientWebIntegrationHandlers
                 ProviderTypes.SuperOffice when
                     (context.BackchannelIdentityTokenPrincipal ?? // Always prefer the backchannel identity token when available.
                      context.FrontchannelIdentityTokenPrincipal) is ClaimsPrincipal principal &&
-                    Uri.TryCreate(principal.GetClaim("http://schemes.superoffice.net/identity/webapi_url"), UriKind.Absolute, out Uri? uri)
+                    Uri.TryCreate(principal.GetClaim("http://schemes.superoffice.net/identity/webapi_url"), UriKind.Absolute, out Uri? uri) &&
+                    string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(uri.UserInfo)
                     => OpenIddictHelpers.CreateAbsoluteUri(uri, new Uri("v1/user/currentPrincipal", UriKind.Relative)),
 
                 // Zoho requires using a region-specific userinfo endpoint determined using
@@ -1739,17 +1748,37 @@ public static partial class OpenIddictClientWebIntegrationHandlers
 
             // If no explicit shop name was attached to the challenge properties, use the
             // shop name set in the provider settings, if set. Otherwise, throw an exception.
-            if (context.Registration.ProviderType is ProviderTypes.Shopify &&
-              (!context.Properties.TryGetValue(Shopify.Properties.ShopName, out string? name) ||
-                string.IsNullOrEmpty(name)))
+            if (context.Registration.ProviderType is ProviderTypes.Shopify)
             {
-                var settings = context.Registration.GetShopifySettings();
-                if (string.IsNullOrEmpty(settings.ShopName))
+                if (!context.Properties.TryGetValue(Shopify.Properties.ShopName, out string? name) ||
+                    string.IsNullOrEmpty(name))
                 {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0412));
+                    var settings = context.Registration.GetShopifySettings();
+                    if (string.IsNullOrEmpty(settings.ShopName))
+                    {
+                        throw new InvalidOperationException(SR.GetResourceString(SR.ID0412));
+                    }
+
+                    context.Properties[Shopify.Properties.ShopName] = name = settings.ShopName;
                 }
 
-                context.Properties[Shopify.Properties.ShopName] = settings.ShopName;
+                // The shop name is used as a subdomain and must be strictly validated to ensure it
+                // cannot be used to alter the host (e.g by injecting dots, slashes or fragments),
+                // whether it was set by the application using the options or the challenge properties.
+                if (name is not { Length: > 0 } ||
+                    !name.All(static character => char.IsAsciiLetterOrDigit(character) || character is '-'))
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0526));
+                }
+            }
+
+            // The osu! game mode is used as a path segment when sending userinfo requests
+            // and must be validated early to reject values that could alter the request path.
+            else if (context.Registration.ProviderType is ProviderTypes.Osu &&
+                context.Properties.TryGetValue(Osu.Properties.GameMode, out string? mode) &&
+                !string.IsNullOrEmpty(mode) && !mode.All(static character => char.IsAsciiLetterOrDigit(character)))
+            {
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0528));
             }
 
             return ValueTask.CompletedTask;
@@ -1785,7 +1814,11 @@ public static partial class OpenIddictClientWebIntegrationHandlers
                 // For more information, see
                 // https://shopify.dev/docs/apps/auth/oauth/getting-started#step-3-ask-for-permission.
                 ProviderTypes.Shopify when context.Properties[Shopify.Properties.ShopName] is var name =>
-                    new Uri($"https://{name}.myshopify.com/admin/oauth/authorize", UriKind.Absolute),
+                    // The shop name is used as a subdomain and must be strictly validated to ensure it
+                    // cannot be used to alter the host (e.g by injecting dots, slashes or fragments).
+                    name is { Length: > 0 } && name.All(static character => char.IsAsciiLetterOrDigit(character) || character is '-')
+                        ? new UriBuilder(Uri.UriSchemeHttps, name + ".myshopify.com") { Path = "/admin/oauth/authorize" }.Uri
+                        : throw new InvalidOperationException(SR.GetResourceString(SR.ID0526)),
 
                 // Stripe uses a different authorization endpoint for express accounts.
                 //
