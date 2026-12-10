@@ -1789,6 +1789,18 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   <data name="ID0525" xml:space="preserve">
     <value>The '{0}' URI cannot be opened using the system browser as it doesn't use the HTTP or HTTPS scheme.</value>
   </data>
+  <data name="ID0526" xml:space="preserve">
+    <value>The specified Shopify shop name is invalid.</value>
+  </data>
+  <data name="ID0527" xml:space="preserve">
+    <value>The specified Dailymotion user identifier is invalid.</value>
+  </data>
+  <data name="ID0528" xml:space="preserve">
+    <value>The specified osu! game mode is invalid. It must be a non-empty string containing only ASCII letters and digits (e.g 'osu', 'taiko', 'fruits' or 'mania').</value>
+  </data>
+  <data name="ID0529" xml:space="preserve">
+    <value>The HubSpot access token cannot be used to retrieve the token metadata as it's not a valid URI path segment.</value>
+  </data>
   <data name="ID2000" xml:space="preserve">
     <value>The security token is missing.</value>
   </data>
