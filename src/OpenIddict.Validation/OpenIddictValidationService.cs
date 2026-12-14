@@ -50,7 +50,7 @@ public class OpenIddictValidationService
         {
             CancellationToken = cancellationToken,
             Options = options.CurrentValue,
-            ServiceProvider = _provider
+            ServiceProvider = scope.ServiceProvider
         };
 
         var context = new ProcessAuthenticationContext(transaction)
@@ -98,7 +98,7 @@ public class OpenIddictValidationService
         {
             CancellationToken = cancellationToken,
             Options = options.CurrentValue,
-            ServiceProvider = _provider
+            ServiceProvider = scope.ServiceProvider
         };
 
         var request = new OpenIddictRequest();
@@ -223,7 +223,7 @@ public class OpenIddictValidationService
         {
             CancellationToken = cancellationToken,
             Options = options.CurrentValue,
-            ServiceProvider = _provider
+            ServiceProvider = scope.ServiceProvider
         };
 
         var request = new OpenIddictRequest();
@@ -356,7 +356,7 @@ public class OpenIddictValidationService
         {
             CancellationToken = cancellationToken,
             Options = options.CurrentValue,
-            ServiceProvider = _provider
+            ServiceProvider = scope.ServiceProvider
         };
 
         request = await PrepareIntrospectionRequestAsync();
