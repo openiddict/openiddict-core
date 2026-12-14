@@ -17,6 +17,26 @@ namespace OpenIddict.Client.AspNetCore;
 public static class OpenIddictClientAspNetCoreHandlerFilters
 {
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if the
+    /// pass-through mode was not enabled for the backchannel logout endpoint.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutEndpointPassthroughEnabled : IOpenIddictClientHandlerFilter<BaseContext>
+    {
+        private readonly IOptionsMonitor<OpenIddictClientAspNetCoreOptions> _options;
+
+        public RequireBackchannelLogoutEndpointPassthroughEnabled(IOptionsMonitor<OpenIddictClientAspNetCoreOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(_options.CurrentValue.EnableBackchannelLogoutEndpointPassthrough);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if error pass-through was not enabled.
     /// </summary>
     public sealed class RequireErrorPassthroughEnabled : IOpenIddictClientHandlerFilter<BaseContext>

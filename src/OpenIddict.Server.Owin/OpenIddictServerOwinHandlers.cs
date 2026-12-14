@@ -414,6 +414,8 @@ public static partial class OpenIddictServerOwinHandlers
                 return ValueTask.CompletedTask;
             }
 
+            context.LoginId = GetProperty(properties, Properties.LoginId);
+
             // Note: unlike ASP.NET Core, OWIN's AuthenticationProperties doesn't offer a strongly-typed
             // dictionary that allows flowing parameters while preserving their original types. To allow
             // returning custom parameters, the OWIN host allows using AuthenticationProperties.Dictionary
@@ -459,6 +461,9 @@ public static partial class OpenIddictServerOwinHandlers
 
             return ValueTask.CompletedTask;
         }
+
+        static string? GetProperty(AuthenticationProperties properties, string name)
+            => properties.Dictionary.TryGetValue(name, out string? value) ? value : null;
     }
 
     /// <summary>
@@ -1542,6 +1547,15 @@ public static partial class OpenIddictServerOwinHandlers
         public ValueTask HandleAsync(TContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to OWIN requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var response = context.Transaction.GetOwinRequest()?.Context.Response
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0120));
+
+            response.StatusCode = 204;
+            response.ContentLength = null;
+            response.ContentType = null;
 
             context.Logger.LogInformation(6145, SR.GetResourceString(SR.ID6145));
             context.HandleRequest();

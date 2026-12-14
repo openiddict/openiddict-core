@@ -408,6 +408,14 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
     }
 
     /// <inheritdoc/>
+    public virtual ValueTask<string?> GetBackchannelLogoutUriAsync(TApplication application, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        return new(application.BackchannelLogoutUri);
+    }
+
+    /// <inheritdoc/>
     public virtual ValueTask<string?> GetClientIdAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
@@ -587,6 +595,17 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
         ArgumentNullException.ThrowIfNull(application);
 
         application.ApplicationType = type;
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public virtual ValueTask SetBackchannelLogoutUriAsync(TApplication application,
+        string? uri, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        application.BackchannelLogoutUri = uri;
 
         return ValueTask.CompletedTask;
     }

@@ -4,8 +4,9 @@
     Note: the trimming and Native AOT analyzers are only supported on .NET.
   -->
 
-  <PropertyGroup Condition=" $(RepoRelativeProjectDir.Contains('src')) And '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">
-    <IsAotCompatible>true</IsAotCompatible>
+  <PropertyGroup
+    Condition=" $([System.String]::Copy('$(RepoRelativeProjectPath)').StartsWith('src/')) ">
+    <IsAotCompatible Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">true</IsAotCompatible>
   </PropertyGroup>
 
   <!--

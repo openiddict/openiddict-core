@@ -107,6 +107,10 @@ public class Startup
                        .EnableAuthorizationEndpointPassthrough()
                        .EnableEndSessionEndpointPassthrough()
                        .EnableTokenEndpointPassthrough();
+
+                // Register the System.Net.Http integration, which is required for backchannel logout.
+                options.UseSystemNetHttp()
+                       .SetProductInformation(typeof(Startup).Assembly);
             })
 
             // Register the OpenIddict validation components.
@@ -195,6 +199,7 @@ public class Startup
                 var descriptor = new OpenIddictApplicationDescriptor
                 {
                     ApplicationType = ApplicationTypes.Web,
+                    BackchannelLogoutUri = new Uri("https://localhost:44378/callback/backchannel-logout/local"),
                     ClientId = "mvc",
                     ClientSecret = "emCimpdc9SeOaZzN5jzm4_eek-STF6VenfVlKO1_qt0",
                     ClientType = ClientTypes.Confidential,

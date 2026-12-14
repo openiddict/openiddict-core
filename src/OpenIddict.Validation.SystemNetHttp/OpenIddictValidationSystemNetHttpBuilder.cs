@@ -22,7 +22,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 public sealed class OpenIddictValidationSystemNetHttpBuilder
 {
     /// <summary>
-    /// Initializes a new instance of <see cref="OpenIddictValidationBuilder"/>.
+    /// Initializes a new instance of <see cref="OpenIddictValidationSystemNetHttpBuilder"/>.
     /// </summary>
     /// <param name="services">The services collection.</param>
     public OpenIddictValidationSystemNetHttpBuilder(IServiceCollection services)

@@ -86,6 +86,11 @@ public sealed class OpenIddictClientOptions
     };
 
     /// <summary>
+    /// Gets the absolute and relative URIs associated to the backchannel logout endpoint.
+    /// </summary>
+    public List<Uri> BackchannelLogoutEndpointUris { get; } = [];
+
+    /// <summary>
     /// Gets the absolute and relative URIs associated to the post-logout redirection endpoint.
     /// </summary>
     public List<Uri> PostLogoutRedirectionEndpointUris { get; } = [];

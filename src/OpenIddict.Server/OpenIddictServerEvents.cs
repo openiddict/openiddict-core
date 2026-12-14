@@ -6,6 +6,7 @@
 
 using System.ComponentModel;
 using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -117,6 +118,38 @@ public static partial class OpenIddictServerEvents
         /// (if this pattern is supported by the underlying host).
         /// </summary>
         public void SkipRequest() => IsRequestSkipped = true;
+    }
+
+    /// <summary>
+    /// Represents an abstract base class used for certain event contexts.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public abstract class BaseExternalContext : BaseValidatingContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="BaseRequestContext"/> class.
+        /// </summary>
+        protected BaseExternalContext(OpenIddictServerTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the URI of the external endpoint to communicate with.
+        /// </summary>
+        public Uri? RemoteUri { get; set; }
+
+        /// <summary>
+        /// Gets or sets the client authentication method used
+        /// when communicating with the external endpoint, if applicable.
+        /// </summary>
+        public string? ClientAuthenticationMethod { get; set; }
+
+        /// <summary>
+        /// Gets or sets the X.509 client certificate that will be used to authenticate
+        /// this peer when communicating with the external endpoint, if applicable.
+        /// </summary>
+        public X509Certificate2? LocalCertificate { get; set; }
     }
 
     /// <summary>
@@ -1226,5 +1259,66 @@ public static partial class OpenIddictServerEvents
         /// Gets the additional parameters returned to the caller.
         /// </summary>
         public Dictionary<string, OpenIddictParameter> Parameters { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Gets or sets the login identifier used to retrieve the associated sessions, if applicable.
+        /// </summary>
+        public string? LoginId { get; set; }
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether backchannel logout tokens
+        /// should be generated (and optionally sent to the clients).
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool GenerateBackchannelLogoutTokens { get; set; }
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether the generated backchannel logout token should
+        /// be sent to the client applications as part of the backchannel logout requests.
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool IncludeBackchannelLogoutTokens { get; set; }
+
+        /// <summary>
+        /// Gets the principals containing the claims that will be used to create the backchannel
+        /// logout tokens, indexed by session identifier, if applicable.
+        /// </summary>
+        public Dictionary<string, ClaimsPrincipal> BackchannelLogoutTokenPrincipals { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Gets the generated backchannel logout tokens, indexed by session identifier, if applicable.
+        /// The backchannel logout tokens will only be sent if
+        /// <see cref="IncludeBackchannelLogoutTokens"/> is set to <see langword="true"/>.
+        /// </summary>
+        public Dictionary<string, string> BackchannelLogoutTokens { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Gets the URIs of the backchannel logout endpoints, indexed by session identifier, if applicable.
+        /// </summary>
+        public Dictionary<string, Uri> BackchannelLogoutEndpoints { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Gets the session details used to derive the backchannel logout data, if applicable.
+        /// </summary>
+        public List<(string SessionId, string Subject, string ClientId, Uri BackchannelLogoutUri)> BackchannelLogoutSessions { get; } = [];
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether backchannel logout requests should be sent.
+        /// </summary>
+        public bool SendBackchannelLogoutRequests { get; set; }
+
+        /// <summary>
+        /// Gets the requests sent to the backchannel logout endpoints, indexed by session identifier, if applicable.
+        /// </summary>
+        public Dictionary<string, OpenIddictRequest> BackchannelLogoutRequests { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Gets the responses returned by the backchannel logout endpoints, indexed by session identifier, if applicable.
+        /// </summary>
+        public Dictionary<string, OpenIddictResponse> BackchannelLogoutResponses { get; } = new(StringComparer.Ordinal);
     }
 }

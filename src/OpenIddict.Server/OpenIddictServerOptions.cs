@@ -252,6 +252,12 @@ public sealed class OpenIddictServerOptions
     public TimeSpan? AccessTokenLifetime { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// Gets or sets the period of time backchannel logout tokens remain valid after being issued. The default value is 5 minutes.
+    /// While not recommended, this property can be set to <see langword="null"/> to issue backchannel logout tokens that never expire.
+    /// </summary>
+    public TimeSpan? BackchannelLogoutTokenLifetime { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Gets or sets the period of time device codes remain valid after being issued. The default value is 10 minutes.
     /// The client application is expected to start a whole new authentication flow after the device code has expired.
     /// While not recommended, this property can be set to <see langword="null"/> to issue device codes that never expire.

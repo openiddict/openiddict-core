@@ -152,6 +152,34 @@ public static class OpenIddictServerHandlerFilters
     }
 
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if no backchannel logout request is expected to be sent.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutRequests : IOpenIddictServerHandlerFilter<ProcessSignOutContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.SendBackchannelLogoutRequests);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if no backchannel logout tokens are generated.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutTokensGenerated : IOpenIddictServerHandlerFilter<ProcessSignOutContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.GenerateBackchannelLogoutTokens);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if no client assertion principal is available.
     /// </summary>
     public sealed class RequireClientAssertionPrincipal : IOpenIddictServerHandlerFilter<ProcessAuthenticationContext>

@@ -22,6 +22,7 @@ public static class OpenIddictServerAspNetCoreConstants
         public const string ErrorDescription = ".error_description";
         public const string ErrorUri = ".error_uri";
         public const string IdentityTokenPrincipal = ".identity_token_principal";
+        public const string LoginId = ".login_id";
         public const string RefreshTokenPrincipal = ".refresh_token_principal";
         public const string RequestTokenPrincipal = ".request_token_principal";
         public const string Scope = ".scope";

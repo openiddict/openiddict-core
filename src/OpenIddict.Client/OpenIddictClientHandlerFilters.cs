@@ -82,6 +82,48 @@ public static class OpenIddictClientHandlerFilters
     }
 
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if the request is not a backchannel logout request.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutRequest : IOpenIddictClientHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if no backchannel logout token principal is available.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutTokenPrincipal : IOpenIddictClientHandlerFilter<ProcessAuthenticationContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.BackchannelLogoutTokenPrincipal is not null);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if no backchannel logout token is validated.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutTokenValidated : IOpenIddictClientHandlerFilter<ProcessAuthenticationContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.ValidateBackchannelLogoutToken);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if no challenge client assertion is generated.
     /// </summary>
     public sealed class RequireChallengeClientAssertionGenerated : IOpenIddictClientHandlerFilter<ProcessChallengeContext>
@@ -215,7 +257,7 @@ public static class OpenIddictClientHandlerFilters
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            return new(context.GrantType switch
+            return new(context.EndpointType is OpenIddictClientEndpointType.Unknown && context.GrantType switch
             {
                 GrantTypes.AuthorizationCode or GrantTypes.Implicit  => true,
                 null when context.ResponseType is ResponseTypes.None => true,

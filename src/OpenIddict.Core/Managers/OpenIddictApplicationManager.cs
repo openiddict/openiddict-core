@@ -495,6 +495,22 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     }
 
     /// <summary>
+    /// Retrieves the backchannel logout URI associated with an application.
+    /// </summary>
+    /// <param name="application">The application.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
+    /// whose result returns the backchannel logout URI associated with the application.
+    /// </returns>
+    public virtual ValueTask<string?> GetBackchannelLogoutUriAsync(TApplication application, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        return Store.GetBackchannelLogoutUriAsync(application, cancellationToken);
+    }
+
+    /// <summary>
     /// Retrieves the client identifier associated with an application.
     /// </summary>
     /// <param name="application">The application.</param>
@@ -1018,6 +1034,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         ArgumentNullException.ThrowIfNull(descriptor);
 
         await Store.SetApplicationTypeAsync(application, descriptor.ApplicationType, cancellationToken);
+        await Store.SetBackchannelLogoutUriAsync(application, descriptor.BackchannelLogoutUri?.OriginalString, cancellationToken);
         await Store.SetClientIdAsync(application, descriptor.ClientId, cancellationToken);
         await Store.SetClientSecretAsync(application, descriptor.ClientSecret, cancellationToken);
         await Store.SetClientTypeAsync(application, descriptor.ClientType, cancellationToken);
@@ -1065,6 +1082,22 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         foreach (var pair in await Store.GetDisplayNamesAsync(application, cancellationToken))
         {
             descriptor.DisplayNames.Add(pair.Key, pair.Value);
+        }
+
+        if (!string.IsNullOrEmpty(await Store.GetBackchannelLogoutUriAsync(application, cancellationToken)))
+        {
+            if (!Uri.TryCreate(await Store.GetBackchannelLogoutUriAsync(application, cancellationToken),
+                UriKind.Absolute, out Uri? value) || OpenIddictHelpers.IsImplicitFileUri(value))
+            {
+                throw new InvalidOperationException(SR.GetResourceString(SR.ID0214));
+            }
+
+            descriptor.BackchannelLogoutUri = value;
+        }
+
+        else
+        {
+            descriptor.BackchannelLogoutUri = null;
         }
 
         descriptor.PostLogoutRedirectUris.Clear();
@@ -1304,6 +1337,16 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
                     {
                         yield return new ValidationResult(SR.GetResourceString(SR.ID2113));
                     }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(await Store.GetBackchannelLogoutUriAsync(application, cancellationToken)))
+            {
+                // Ensure the URI is a valid absolute URI.
+                if (!Uri.TryCreate(await Store.GetBackchannelLogoutUriAsync(application, cancellationToken),
+                    UriKind.Absolute, out Uri? value) || OpenIddictHelpers.IsImplicitFileUri(value))
+                {
+                    yield return new ValidationResult(SR.GetResourceString(SR.ID2062));
                 }
             }
 
@@ -1975,6 +2018,10 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     /// <inheritdoc/>
     ValueTask<TResult?> IOpenIddictApplicationManager.GetAsync<TState, TResult>(Func<IQueryable<object>, TState, IQueryable<TResult>> query, TState state, CancellationToken cancellationToken) where TResult : default
         => GetAsync(query, state, cancellationToken);
+
+    /// <inheritdoc/>
+    ValueTask<string?> IOpenIddictApplicationManager.GetBackchannelLogoutUriAsync(object application, CancellationToken cancellationToken)
+        => GetBackchannelLogoutUriAsync((TApplication) application, cancellationToken);
 
     /// <inheritdoc/>
     ValueTask<string?> IOpenIddictApplicationManager.GetClientIdAsync(object application, CancellationToken cancellationToken)

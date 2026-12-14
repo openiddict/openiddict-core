@@ -236,4 +236,36 @@ public class AuthenticationController : Controller
 
         return Redirect(result!.Properties!.RedirectUri ?? "/");
     }
+
+    // Note: this controller uses the same callback action for all providers
+    // but for users who prefer using a different action per provider,
+    // the following action can be split into separate actions.
+    [HttpPost("~/callback/backchannel-logout/{provider}"), IgnoreAntiforgeryToken]
+    public async Task<ActionResult> BackchannelLogOutCallback()
+    {
+        // Retrieve the claims persisted in the backchannel logout token returned by the identity provider.
+        var result = await HttpContext.AuthenticateAsync(OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
+
+        // In this sample, no actual action is performed when a backchannel logout request is received.
+        //
+        // In a real world application, the user session should be invalidated here and additional checks
+        // should be implemented to determine whether a user session is still valid or not when receiving
+        // a request from the user agent. Since no user context is available when processing backchannel
+        // logout requests (as the requests are directly sent by the identity provider), no authentication
+        // cookie should be returned or removed from this action.
+
+        // Note: if necessary, an error can be returned to the identity provider to indicate that the
+        // backchannel logout request was rejected (e.g because the user session is no longer valid).
+        //
+        // var properties = new AuthenticationProperties(new Dictionary<string, string?>(StringComparer.Ordinal)
+        // {
+        //     [OpenIddictClientAspNetCoreConstants.Properties.RegistrationId] = result.Principal
+        //         ?.FindFirst(Claims.Private.RegistrationId)
+        //         ?.Value
+        // });
+        //
+        // return Challenge(properties, OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
+
+        return NoContent();
+    }
 }

@@ -15,6 +15,11 @@ public class OpenIddictApplicationDescriptor
     public string? ApplicationType { get; set; }
 
     /// <summary>
+    /// Gets or sets the backchannel logout URI of the application.
+    /// </summary>
+    public Uri? BackchannelLogoutUri { get; set; }
+
+    /// <summary>
     /// Gets or sets the client identifier of the application.
     /// </summary>
     public string? ClientId { get; set; }

@@ -319,6 +319,15 @@ public class OpenIddictRequest : OpenIddictMessage
     }
 
     /// <summary>
+    /// Gets or sets the "logout_token" parameter.
+    /// </summary>
+    public string? LogoutToken
+    {
+        get => (string?) GetParameter(OpenIddictConstants.Parameters.LogoutToken);
+        set => SetParameter(OpenIddictConstants.Parameters.LogoutToken, value);
+    }
+
+    /// <summary>
     /// Gets or sets the "max_age" parameter.
     /// </summary>
     public long? MaxAge

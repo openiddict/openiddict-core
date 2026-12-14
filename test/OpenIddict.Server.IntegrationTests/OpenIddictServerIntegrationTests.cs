@@ -6,14 +6,19 @@
  * the license and the contributors participating to this project.
  */
 
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Net;
+using System.Net.Http;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Moq;
@@ -5407,22 +5412,6 @@ public abstract partial class OpenIddictServerIntegrationTests
     }
 
     [Fact]
-    public async Task ProcessSignOut_UnknownEndpointCausesAnException()
-    {
-        // Arrange
-        await using var server = await CreateServerAsync(options => options.EnableDegradedMode());
-        await using var client = await server.CreateClientAsync();
-
-        // Act and assert
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(delegate
-        {
-            return client.PostAsync("/signout", new OpenIddictRequest());
-        });
-
-        Assert.Equal(SR.GetResourceString(SR.ID0024), exception.Message);
-    }
-
-    [Fact]
     public async Task ProcessSignOut_InvalidEndpointCausesAnException()
     {
         // Arrange
@@ -5531,6 +5520,474 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         // Assert
         Assert.Equal("Bob le Bricoleur", (string?) response["name"]);
+    }
+
+    [Fact]
+    public async Task ProcessSignOut_BackchannelLogoutRequestsAreNotSentWithoutLoginIdentifier()
+    {
+        // Arrange
+        var requests = new ConcurrentBag<string>();
+        var invoked = false;
+
+        using var handler = new BackchannelLogoutHttpMessageHandler(request =>
+        {
+            requests.Add(request.RequestUri!.AbsolutePath);
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)
+            {
+                Content = new ByteArrayContent([])
+            });
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            ConfigureBackchannelLogout(options, handler);
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    context.LoginId = null;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(EvaluateBackchannelLogoutRequests.Descriptor.Order - 250);
+            });
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.False(context.SendBackchannelLogoutRequests);
+                    Assert.Empty(context.BackchannelLogoutRequests);
+                    Assert.Empty(context.BackchannelLogoutResponses);
+
+                    invoked = true;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(SendBackchannelLogoutRequests.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.PostAsync("/connect/endsession", new OpenIddictRequest());
+
+        // Assert
+        Assert.Empty(response.GetParameters());
+        Assert.Empty(requests);
+        Assert.True(invoked);
+    }
+
+    [Theory]
+    [InlineData("session", 6311, null, null)]
+    [InlineData("application_id", 6312, "session-1", null)]
+    [InlineData("application", 6313, "session-1", "application-1")]
+    [InlineData("client_id", 6314, "session-1", "application-1")]
+    [InlineData("subject", 6315, "session-1", "client-1")]
+    [InlineData("uri", 6316, "session-1", "client-1")]
+    public async Task ProcessSignOut_SessionsWithMissingBackchannelLogoutDetailsAreIgnored(
+        string missing, int identifier, string? sessionId, string? applicationOrClientId)
+    {
+        // Arrange
+        var requests = new ConcurrentBag<string>();
+        var logger = new Mock<ILogger<OpenIddictServerDispatcher>>();
+        var invoked = false;
+
+        using var handler = new BackchannelLogoutHttpMessageHandler(request =>
+        {
+            requests.Add(request.RequestUri!.AbsolutePath);
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)
+            {
+                Content = new ByteArrayContent([])
+            });
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            ConfigureBackchannelLogout(options, handler, missing);
+            options.Services.AddSingleton(logger.Object);
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.Single(context.BackchannelLogoutSessions);
+                    Assert.Single(context.BackchannelLogoutRequests);
+                    Assert.Single(context.BackchannelLogoutResponses);
+                    Assert.True(context.BackchannelLogoutResponses.ContainsKey("session-2"));
+
+                    invoked = true;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(SendBackchannelLogoutRequests.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.PostAsync("/connect/endsession", new OpenIddictRequest());
+
+        // Assert
+        Assert.Empty(response.GetParameters());
+        Assert.Equal("/client-2", Assert.Single(requests));
+        Assert.True(invoked);
+
+        var entry = Assert.Single(logger.Invocations, invocation =>
+            string.Equals(invocation.Method.Name, "Log", StringComparison.Ordinal) &&
+            invocation.Arguments[1] is EventId id && id.Id is >= 6311 and <= 6316);
+
+        Assert.Equal(LogLevel.Information, entry.Arguments[0]);
+        Assert.Equal(identifier, ((EventId) entry.Arguments[1]).Id);
+
+        var state = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(entry.Arguments[2]);
+
+        Assert.Equal(SR.GetResourceString($"ID{identifier.ToString(CultureInfo.InvariantCulture)}"),
+            state.Single(parameter => string.Equals(parameter.Key, "{OriginalFormat}", StringComparison.Ordinal)).Value);
+
+        if (sessionId is not null)
+        {
+            Assert.Equal(sessionId, state.Single(parameter => string.Equals(parameter.Key, "SessionId", StringComparison.Ordinal)).Value);
+        }
+
+        if (applicationOrClientId is not null)
+        {
+            var name = missing is "application" or "client_id" ? "ApplicationId" : "ClientId";
+            Assert.Equal(applicationOrClientId, state.Single(parameter => string.Equals(parameter.Key, name, StringComparison.Ordinal)).Value);
+        }
+    }
+
+    [Theory]
+    [InlineData(204, null, null, true)]
+    [InlineData(200, "application/json", "{}", true)]
+    [InlineData(200, "application/json", "{\"custom_parameter\":42}", true)]
+    [InlineData(200, "application/json", "{\"error\":\"invalid_request\"}", false)]
+    [InlineData(200, "application/json", "{\"error\":42}", false)]
+    [InlineData(200, "application/json", "{\"error_description\":[]}", false)]
+    [InlineData(200, "application/json", "{\"error_uri\":{}}", false)]
+    [InlineData(200, "application/json", "{", false)]
+    [InlineData(200, "application/json", "", false)]
+    [InlineData(500, null, null, false)]
+    public async Task ProcessSignOut_BackchannelLogoutResponsesAreValidatedWithoutInterruptingOtherRequests(
+        int status, string? contentType, string? content, bool accepted)
+    {
+        // Arrange
+        var requests = new ConcurrentDictionary<string, (HttpMethod Method, string? ContentType, string Body)>(StringComparer.Ordinal);
+        var invoked = false;
+
+        using var handler = new BackchannelLogoutHttpMessageHandler(async request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+
+            requests[path] = (request.Method, request.Content?.Headers.ContentType?.MediaType,
+                request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync());
+
+            var response = new HttpResponseMessage(path is "/client-1" ? (HttpStatusCode) status : HttpStatusCode.NoContent)
+            {
+                Content = path is "/client-1" && contentType is not null ?
+                    new StringContent(content!, Encoding.UTF8, contentType) : new ByteArrayContent([])
+            };
+
+            return response;
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            ConfigureBackchannelLogout(options, handler);
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.Equal(2, context.BackchannelLogoutRequests.Count);
+                    Assert.Equal(accepted ? 2 : 1, context.BackchannelLogoutResponses.Count);
+                    Assert.Equal(accepted, context.BackchannelLogoutResponses.ContainsKey("session-1"));
+                    Assert.True(context.BackchannelLogoutResponses.ContainsKey("session-2"));
+
+                    foreach (var index in new[] { "1", "2" })
+                    {
+                        var request = requests[$"/client-{index}"];
+
+                        Assert.Equal(HttpMethod.Post, request.Method);
+                        Assert.Equal("application/x-www-form-urlencoded", request.ContentType);
+
+                        var token = context.BackchannelLogoutRequests[$"session-{index}"].LogoutToken;
+
+                        Assert.False(string.IsNullOrEmpty(token));
+                        Assert.Equal($"logout_token={Uri.EscapeDataString(token!)}", request.Body);
+
+                        var jwt = new JsonWebToken(token);
+
+                        Assert.Equal(JsonWebTokenTypes.BackchannelLogoutToken, jwt.Typ);
+                        Assert.Equal("http://localhost/", jwt.Issuer);
+                        Assert.Equal($"client-{index}", Assert.Single(jwt.Audiences));
+                        Assert.Equal($"subject-{index}", jwt.GetClaim(Claims.Subject).Value);
+                        Assert.Equal($"session-{index}", jwt.GetClaim(Claims.SessionId).Value);
+                        Assert.False(string.IsNullOrEmpty(jwt.GetClaim(Claims.JwtId).Value));
+                        Assert.NotNull(jwt.GetClaim(Claims.IssuedAt));
+                        Assert.NotNull(jwt.GetClaim(Claims.ExpiresAt));
+                        Assert.False(jwt.TryGetClaim(Claims.Nonce, out _));
+
+                        using var events = JsonDocument.Parse(jwt.GetClaim(Claims.Events).Value);
+
+                        Assert.Equal(JsonValueKind.Object, events.RootElement
+                            .GetProperty("http://schemas.openid.net/event/backchannel-logout").ValueKind);
+                    }
+
+                    if (accepted && content is "{\"custom_parameter\":42}")
+                    {
+                        Assert.Equal(42, (long) context.BackchannelLogoutResponses["session-1"]["custom_parameter"]);
+                    }
+
+                    invoked = true;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(SendBackchannelLogoutRequests.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.PostAsync("/connect/endsession", new OpenIddictRequest());
+
+        // Assert
+        Assert.Empty(response.GetParameters());
+        Assert.Equal(2, requests.Count);
+        Assert.True(invoked);
+    }
+
+    [Fact]
+    public async Task ProcessSignOut_BackchannelLogoutEventsCanCustomizeRequestsAndResponses()
+    {
+        // Arrange
+        var requests = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var events = new ConcurrentDictionary<string, ConcurrentQueue<string>>(StringComparer.Ordinal);
+        var invoked = false;
+
+        using var handler = new BackchannelLogoutHttpMessageHandler(async request =>
+        {
+            requests[request.RequestUri!.AbsolutePath] = await request.Content!.ReadAsStringAsync();
+
+            return new HttpResponseMessage(HttpStatusCode.NoContent)
+            {
+                Content = new ByteArrayContent([])
+            };
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            ConfigureBackchannelLogout(options, handler);
+
+            options.AddEventHandler<PrepareBackchannelLogoutRequestContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    events.GetOrAdd(context.RemoteUri!.AbsolutePath, _ => new()).Enqueue("prepare");
+                    context.Request["custom_parameter"] = "custom_value";
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<ApplyBackchannelLogoutRequestContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    events.GetOrAdd(context.RemoteUri!.AbsolutePath, _ => new()).Enqueue("apply");
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<ExtractBackchannelLogoutResponseContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    events.GetOrAdd(context.RemoteUri!.AbsolutePath, _ => new()).Enqueue("extract");
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MaxValue);
+            });
+
+            options.AddEventHandler<HandleBackchannelLogoutResponseContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    events.GetOrAdd(context.RemoteUri!.AbsolutePath, _ => new()).Enqueue("handle");
+                    context.Response["custom_parameter"] = "custom_response";
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MaxValue);
+            });
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.Equal(2, context.BackchannelLogoutResponses.Count);
+
+                    foreach (var index in new[] { "1", "2" })
+                    {
+                        Assert.Equal("custom_response", (string?) context.BackchannelLogoutResponses[$"session-{index}"]["custom_parameter"]);
+                    }
+
+                    invoked = true;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(SendBackchannelLogoutRequests.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.PostAsync("/connect/endsession", new OpenIddictRequest());
+
+        // Assert
+        Assert.Empty(response.GetParameters());
+        Assert.True(invoked);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(2, events.Count);
+
+        foreach (var index in new[] { "1", "2" })
+        {
+            Assert.Contains("custom_parameter=custom_value", requests[$"/client-{index}"], StringComparison.Ordinal);
+            Assert.Equal("prepare,apply,extract,handle", string.Join(',', events[$"/client-{index}"]));
+        }
+    }
+
+    [Theory]
+    [InlineData("prepare")]
+    [InlineData("apply")]
+    [InlineData("extract")]
+    [InlineData("handle")]
+    public async Task ProcessSignOut_RejectedBackchannelLogoutEventDoesNotInterruptOtherRequests(string stage)
+    {
+        // Arrange
+        var requests = new ConcurrentBag<string>();
+        var invoked = false;
+
+        using var handler = new BackchannelLogoutHttpMessageHandler(request =>
+        {
+            requests.Add(request.RequestUri!.AbsolutePath);
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)
+            {
+                Content = new ByteArrayContent([])
+            });
+        });
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            ConfigureBackchannelLogout(options, handler);
+
+            options.AddEventHandler<PrepareBackchannelLogoutRequestContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    if (stage is "prepare" && context.RemoteUri!.AbsolutePath is "/client-1")
+                    {
+                        context.Reject(Errors.InvalidRequest);
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<ApplyBackchannelLogoutRequestContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    if (stage is "apply" && context.RemoteUri!.AbsolutePath is "/client-1")
+                    {
+                        context.Reject(Errors.InvalidRequest);
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<ExtractBackchannelLogoutResponseContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    if (stage is "extract" && context.RemoteUri!.AbsolutePath is "/client-1")
+                    {
+                        context.Reject(Errors.InvalidRequest);
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<HandleBackchannelLogoutResponseContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    if (stage is "handle" && context.RemoteUri!.AbsolutePath is "/client-1")
+                    {
+                        context.Reject(Errors.InvalidRequest);
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+
+            options.AddEventHandler<ProcessSignOutContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.Single(context.BackchannelLogoutResponses);
+                    Assert.True(context.BackchannelLogoutResponses.ContainsKey("session-2"));
+
+                    invoked = true;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(SendBackchannelLogoutRequests.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.PostAsync("/connect/endsession", new OpenIddictRequest());
+
+        // Assert
+        Assert.Empty(response.GetParameters());
+        Assert.True(invoked);
+        Assert.Contains(requests, path => string.Equals(path, "/client-2", StringComparison.Ordinal));
+        Assert.Equal(stage is "extract" or "handle", requests.Any(path => string.Equals(path, "/client-1", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -5669,6 +6126,87 @@ public abstract partial class OpenIddictServerIntegrationTests
 
     protected abstract ValueTask<OpenIddictServerIntegrationTestServer> CreateServerAsync(
         Action<OpenIddictServerBuilder>? configuration = null);
+
+    private void ConfigureBackchannelLogout(OpenIddictServerBuilder options, HttpMessageHandler handler, string? missing = null)
+    {
+        options.EnableDegradedMode();
+        options.UseSystemNetHttp();
+
+        var factory = new Mock<IHttpClientFactory>();
+
+        factory.Setup(factory => factory.CreateClient(It.IsAny<string>()))
+            .Returns(() => new HttpClient(handler, disposeHandler: false));
+
+        options.Services.AddSingleton(factory.Object);
+
+        var sessions = new[] { new OpenIddictSession(), new OpenIddictSession() };
+        var applications = new[] { new OpenIddictApplication(), new OpenIddictApplication() };
+
+        options.Services.AddSingleton(CreateSessionManager(mock =>
+        {
+            mock.Setup(manager => manager.FindByLoginIdAsync("login-id", It.IsAny<CancellationToken>()))
+                .Returns(sessions.ToAsyncEnumerable());
+
+            for (var index = 0; index < sessions.Length; index++)
+            {
+                var session = sessions[index];
+                var identifier = (index + 1).ToString(CultureInfo.InvariantCulture);
+
+                mock.Setup(manager => manager.GetIdAsync(session, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "session" ? null : $"session-{identifier}");
+
+                mock.Setup(manager => manager.GetApplicationIdAsync(session, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "application_id" ? null : $"application-{identifier}");
+
+                mock.Setup(manager => manager.GetSubjectAsync(session, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "subject" ? null : $"subject-{identifier}");
+            }
+        }));
+
+        options.Services.AddSingleton(CreateApplicationManager(mock =>
+        {
+            for (var index = 0; index < applications.Length; index++)
+            {
+                var application = applications[index];
+                var identifier = (index + 1).ToString(CultureInfo.InvariantCulture);
+
+                mock.Setup(manager => manager.FindByIdAsync($"application-{identifier}", It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "application" ? null : application);
+
+                mock.Setup(manager => manager.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "client_id" ? null : $"client-{identifier}");
+
+                mock.Setup(manager => manager.GetBackchannelLogoutUriAsync(application, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(index is 0 && missing is "uri" ? null : $"http://localhost/client-{identifier}");
+            }
+        }));
+
+        options.AddEventHandler<HandleEndSessionRequestContext>(builder =>
+            builder.UseInlineHandler(context =>
+            {
+                context.SignOut();
+
+                return ValueTask.CompletedTask;
+            }));
+
+        options.AddEventHandler<ProcessSignOutContext>(builder =>
+        {
+            builder.UseInlineHandler(context =>
+            {
+                context.LoginId = "login-id";
+
+                return ValueTask.CompletedTask;
+            });
+
+            builder.SetOrder(EvaluateBackchannelLogoutRequests.Descriptor.Order - 500);
+        });
+    }
+
+    private sealed class BackchannelLogoutHttpMessageHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => handler(request);
+    }
 
     protected OpenIddictApplicationManager<OpenIddictApplication> CreateApplicationManager(
         Action<Mock<OpenIddictApplicationManager<OpenIddictApplication>>>? configuration = null)

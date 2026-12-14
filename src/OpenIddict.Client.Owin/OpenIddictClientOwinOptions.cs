@@ -36,6 +36,14 @@ public sealed class OpenIddictClientOwinOptions
     public bool DisableTransportSecurityRequirement { get; set; }
 
     /// <summary>
+    /// Gets or sets a boolean indicating whether the pass-through mode is enabled for the backchannel logout endpoint.
+    /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
+    /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
+    /// can be handled at a later stage (in a custom middleware or in a MVC controller, for instance).
+    /// </summary>
+    public bool EnableBackchannelLogoutEndpointPassthrough { get; set; }
+
+    /// <summary>
     /// Gets or sets a boolean indicating whether the pass-through mode is enabled for the post-logout redirection endpoint.
     /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
     /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
@@ -61,6 +69,11 @@ public sealed class OpenIddictClientOwinOptions
     /// Important: the error pass-through mode cannot be used when the status code pages integration is enabled.
     /// </remarks>
     public bool EnableErrorPassthrough { get; set; }
+
+    /// <summary>
+    /// Gets or sets a boolean whether JSON response indentation should be suppressed or not.
+    /// </summary>
+    public bool SuppressJsonResponseIndentation { get; set; }
 
     /// <summary>
     /// Gets or sets the cookie manager used to read and write the cookies produced by the OWIN host.

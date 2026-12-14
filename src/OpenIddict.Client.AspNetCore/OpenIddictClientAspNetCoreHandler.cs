@@ -214,6 +214,26 @@ public sealed class OpenIddictClientAspNetCoreHandler : AuthenticationHandler<Au
                 });
             }
 
+            if (!string.IsNullOrEmpty(context.BackchannelLogoutToken))
+            {
+                tokens ??= new(capacity: 1);
+                tokens.Add(new AuthenticationToken
+                {
+                    Name = Tokens.BackchannelLogoutToken,
+                    Value = context.BackchannelLogoutToken
+                });
+            }
+
+            if (context.BackchannelLogoutTokenExpirationDate is not null)
+            {
+                tokens ??= new(capacity: 1);
+                tokens.Add(new AuthenticationToken
+                {
+                    Name = Tokens.BackchannelLogoutTokenExpirationDate,
+                    Value = context.BackchannelLogoutTokenExpirationDate.Value.ToString("o", CultureInfo.InvariantCulture)
+                });
+            }
+
             if (!string.IsNullOrEmpty(context.BackchannelIdentityToken))
             {
                 tokens ??= new(capacity: 1);
@@ -379,7 +399,8 @@ public sealed class OpenIddictClientAspNetCoreHandler : AuthenticationHandler<Au
         var context = new ProcessChallengeContext(transaction)
         {
             Principal = new ClaimsPrincipal(new ClaimsIdentity()),
-            Request = new OpenIddictRequest()
+            Request = new OpenIddictRequest(),
+            Response = new OpenIddictResponse()
         };
 
         await _dispatcher.DispatchAsync(context);

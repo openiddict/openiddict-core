@@ -75,7 +75,8 @@ builder.Services.AddOpenIddict()
         options.UseAspNetCore()
                .EnableStatusCodePagesIntegration()
                .EnableRedirectionEndpointPassthrough()
-               .EnablePostLogoutRedirectionEndpointPassthrough();
+               .EnablePostLogoutRedirectionEndpointPassthrough()
+               .EnableBackchannelLogoutEndpointPassthrough();
 
         // Register the System.Net.Http integration and use the identity of the current
         // assembly as a more specific user agent, which can be useful when dealing with
@@ -95,6 +96,7 @@ builder.Services.AddOpenIddict()
 
             RedirectUri = new Uri("callback/login/local", UriKind.Relative),
             PostLogoutRedirectUri = new Uri("callback/logout/local", UriKind.Relative),
+            BackchannelLogoutUri = new Uri("callback/backchannel-logout/local", UriKind.Relative),
 
             // ClientSecret = "emCimpdc9SeOaZzN5jzm4_eek-STF6VenfVlKO1_qt0",
             //

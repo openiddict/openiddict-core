@@ -5,6 +5,7 @@
  */
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 
@@ -51,6 +52,12 @@ public class OpenIddictEntityFrameworkCoreApplication<TKey, TAuthorization, TSes
     /// Gets the list of the authorizations associated with the application.
     /// </summary>
     public virtual ICollection<TAuthorization> Authorizations { get; } = new HashSet<TAuthorization>();
+
+    /// <summary>
+    /// Gets or sets the backchannel logout URI of the application.
+    /// </summary>
+    [StringSyntax(StringSyntaxAttribute.Uri)]
+    public virtual string? BackchannelLogoutUri { get; set; }
 
     /// <summary>
     /// Gets or sets the client identifier of the application.

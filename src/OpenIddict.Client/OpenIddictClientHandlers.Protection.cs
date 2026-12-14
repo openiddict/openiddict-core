@@ -86,6 +86,14 @@ public static partial class OpenIddictClientHandlers
                     throw new InvalidOperationException(SR.GetResourceString(SR.ID0308));
                 }
 
+                // Logout tokens require a specific type, unlike other tokens issued by the server.
+                // They cannot be combined with types that allow arbitrary typ header values.
+                if (context.ValidTokenTypes.Count is > 1 &&
+                    context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.BackchannelLogoutToken))
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0308));
+                }
+
                 var parameters = context.ValidTokenTypes.Count switch
                 {
                     // When only state tokens are considered valid, use the token validation parameters of the client.
@@ -176,13 +184,27 @@ public static partial class OpenIddictClientHandlers
                     parameters.IssuerSigningKeys =
                         parameters.IssuerSigningKeys?.Concat(context.Configuration.SigningKeys) ?? context.Configuration.SigningKeys;
 
-                    // For maximum compatibility, all "typ" values are accepted for all types of JSON Web Tokens,
+                    // Note: backchannel logout tokens MUST be typed to be considered valid by the OpenIddict client.
+                    //
+                    // For maximum compatibility, all "typ" values are accepted for other types of JSON Web Tokens,
                     // which typically includes identity tokens but can also include access tokens, authorization
                     // codes or refresh tokens for non-standard implementations that need to read these tokens.
                     //
                     // To prevent token mix-up/confused deputy attacks, additional checks (e.g audience validation)
                     // are expected to be made by specialized handlers later in the token validation processing.
-                    parameters.ValidTypes = null;
+                    if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.BackchannelLogoutToken))
+                    {
+                        // For backchannel logout tokens, both "logout+jwt" and "application/logout+jwt" are valid.
+                        parameters.ValidTypes =
+                        [
+                            JsonWebTokenTypes.BackchannelLogoutToken,
+                            JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.BackchannelLogoutToken
+                        ];
+                    }
+                    else
+                    {
+                        parameters.ValidTypes = null;
+                    }
 
                     return parameters;
                 }
@@ -396,7 +418,7 @@ public static partial class OpenIddictClientHandlers
 
                 // If the token is not a state token and a different claims issuer value was set,
                 // override the issuer attached to all the claims returned by IdentityModel.
-                if (result.TokenType is not JsonWebTokenTypes.Private.StateToken &&
+                if (!string.Equals(result.TokenType, JsonWebTokenTypes.Private.StateToken, StringComparison.OrdinalIgnoreCase) &&
                     (context.Registration.ClaimsIssuer ?? context.Registration.ProviderName) is { Length: > 0 } issuer &&
                     !string.Equals(issuer, context.Registration.Issuer?.AbsoluteUri, StringComparison.Ordinal))
                 {
@@ -423,39 +445,39 @@ public static partial class OpenIddictClientHandlers
                     {
                         // Exclude claims starting with "oi_", unless the token is a state token.
                         { Type: string type } when type.StartsWith(Claims.Prefixes.Private, StringComparison.Ordinal) &&
-                            result.TokenType is not JsonWebTokenTypes.Private.StateToken => false,
+                            !string.Equals(result.TokenType, JsonWebTokenTypes.Private.StateToken, StringComparison.OrdinalIgnoreCase) => false,
 
                         _ => true // Allow any other claim.
                     });
                 }
 
-                if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.StateToken))
+                // Attach the principal extracted from the token to the validation context and store
+                // the token type (resolved from "typ" or "token_usage") as a special private claim.
+                context.Principal = new ClaimsPrincipal(identity).SetTokenType(result.TokenType switch
                 {
-                    // Attach the principal extracted from the token to the validation context and store
-                    // the token type (resolved from "typ" or "token_usage") as a special private claim.
-                    context.Principal = new ClaimsPrincipal(identity).SetTokenType(result.TokenType switch
-                    {
-                        null or { Length: 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0025)),
+                    null or { Length: 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0025)),
 
-                        JsonWebTokenTypes.Private.StateToken => TokenTypeIdentifiers.Private.StateToken,
+                    // Both "logout+jwt" and "application/logout+jwt" are supported for backchannel logout tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.BackchannelLogoutToken, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(type, JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.BackchannelLogoutToken, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.BackchannelLogoutToken,
 
-                        string value => value
-                    });
-                }
+                    // Only the short "oi_stet+jwt" form is supported for state tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.StateToken, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.StateToken,
 
-                else if (context.ValidTokenTypes.Count is 1)
-                {
-                    // JSON Web Tokens defined by the OpenID Connect core specification (e.g identity or userinfo tokens)
-                    // don't have to include a specific "typ" header and all values are allowed. As such, the tokens
-                    // as assumed to be of the type that is expected by the authentication routine. Additional checks
-                    // like audience validation can be implemented to prevent tokens mix-up/confused deputy attacks.
-                    context.Principal = new ClaimsPrincipal(identity).SetTokenType(context.ValidTokenTypes.Single());
-                }
+                    // Tokens other than state and backchannel logout tokens are assumed to be of the
+                    // type expected by the authentication routine. Additional checks like audience
+                    // validation can be implemented to prevent token mix-up/confused deputy attacks.
+                    _ when context.ValidTokenTypes.Count is 1 &&
+                        !context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.StateToken) &&
+                        !context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.BackchannelLogoutToken)
+                            => context.ValidTokenTypes.Single(),
 
-                else
-                {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0308));
-                }
+                    _ => throw new InvalidOperationException(SR.GetResourceString(SR.ID0308))
+                });
 
                 // Store the resolved signing algorithm from the token and attach it to the principal.
                 context.Principal.SetClaim(Claims.Private.SigningAlgorithm, token.Alg);
@@ -488,15 +510,17 @@ public static partial class OpenIddictClientHandlers
             {
                 ArgumentNullException.ThrowIfNull(context);
 
-                // Note: only map the private claims from fully trusted tokens.
-                if (context.Principal is null || !context.Principal.HasTokenType(TokenTypeIdentifiers.Private.StateToken))
+                if (context.Principal is null)
                 {
                     return ValueTask.CompletedTask;
                 }
 
-                // Always resolve the token identifier from the claim in case no
-                // token entry is available to restore it from the database.
-                context.TokenId = context.Principal.GetTokenId();
+                if (context.Principal.HasTokenType(TokenTypeIdentifiers.Private.StateToken))
+                {
+                    // Always resolve the token identifier from the claim in case no
+                    // token entry is available to restore it from the database.
+                    context.TokenId = context.Principal.GetTokenId();
+                }
 
                 // In OpenIddict 3.0, the creation date of a token is stored in "oi_crt_dt".
                 // If the claim doesn't exist, try to infer it from the standard "iat" JWT claim.
@@ -1071,7 +1095,7 @@ public static partial class OpenIddictClientHandlers
 
                     TokenTypeIdentifiers.Private.StateToken => JsonWebTokenTypes.Private.StateToken,
 
-                    string value => value
+                    string type => type
                 };
 
                 return ValueTask.CompletedTask;

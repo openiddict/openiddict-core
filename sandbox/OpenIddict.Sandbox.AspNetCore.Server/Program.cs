@@ -149,6 +149,10 @@ builder.Services.AddOpenIddict()
                .EnableTokenEndpointPassthrough()
                .EnableUserInfoEndpointPassthrough();
 
+        // Register the System.Net.Http integration, which is required for backchannel logout.
+        options.UseSystemNetHttp()
+               .SetProductInformation(typeof(Program).Assembly);
+
         // Note: if you don't want to specify a client_id when sending
         // a token or revocation request, uncomment the following line:
         //
@@ -529,6 +533,7 @@ static async Task RegisterApplicationsAsync(IServiceProvider provider)
         var descriptor = new OpenIddictApplicationDescriptor
         {
             ApplicationType = ApplicationTypes.Web,
+            BackchannelLogoutUri = new Uri("https://localhost:44381/callback/backchannel-logout/local"),
             ClientId = "mvc",
             ClientSecret = "emCimpdc9SeOaZzN5jzm4_eek-STF6VenfVlKO1_qt0",
             ClientType = ClientTypes.Confidential,

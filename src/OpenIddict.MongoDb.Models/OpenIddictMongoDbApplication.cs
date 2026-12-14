@@ -6,6 +6,7 @@
 
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace OpenIddict.MongoDb.Models;
 
@@ -20,6 +21,13 @@ public class OpenIddictMongoDbApplication
     /// </summary>
     [BsonElement("application_type"), BsonIgnoreIfNull]
     public virtual string? ApplicationType { get; set; }
+
+    /// <summary>
+    /// Gets or sets the backchannel logout URI of the application.
+    /// </summary>
+    [BsonElement("backchannel_logout_uri"), BsonIgnoreIfNull]
+    [StringSyntax(StringSyntaxAttribute.Uri)]
+    public virtual string? BackchannelLogoutUri { get; set; }
 
     /// <summary>
     /// Gets or sets the client identifier of the application.

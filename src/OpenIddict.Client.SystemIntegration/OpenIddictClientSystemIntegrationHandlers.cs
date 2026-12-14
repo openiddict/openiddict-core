@@ -267,7 +267,8 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                 for (var index = 0; index < uris.Count; index++)
                 {
                     var uri = uris[index];
-                    if (uri.IsAbsoluteUri && uri.IsLoopback && uri.IsDefaultPort && Equals(uri, context.RequestUri))
+                    if (uri.IsAbsoluteUri && uri.IsLoopback && uri.IsDefaultPort &&
+                        OpenIddictHelpers.IsEquivalentTo(uri, context.RequestUri, ignorePort: true))
                     {
                         return true;
                     }
@@ -276,23 +277,6 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                 return false;
             }
 
-            static bool Equals(Uri left, Uri right) =>
-                string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase) &&
-                //
-                // Deliberately ignore the port when doing comparisons in this specialized handler.
-                //
-                // Note: paths are considered equivalent even if the casing isn't identical or if one of the two
-                // paths only differs by a trailing slash, which matches the classical behavior seen on ASP.NET,
-                // Microsoft.Owin/Katana and ASP.NET Core. Developers who prefer a different behavior can remove
-                // this handler and replace it by a custom version implementing a more strict comparison logic.
-                (string.Equals(left.AbsolutePath, right.AbsolutePath, StringComparison.OrdinalIgnoreCase) ||
-                 (left.AbsolutePath.Length == right.AbsolutePath.Length + 1 &&
-                  left.AbsolutePath.StartsWith(right.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  left.AbsolutePath[^1] is '/') ||
-                 (right.AbsolutePath.Length == left.AbsolutePath.Length + 1 &&
-                  right.AbsolutePath.StartsWith(left.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  right.AbsolutePath[^1] is '/'));
         }
     }
 
@@ -824,7 +808,7 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
             = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
                 .AddFilter<RequireAuthenticationNonce>()
                 .UseSingletonHandler<ResolveValidatedStateTokenFromMarshalledContext>()
-                .SetOrder(ResolveValidatedStateToken.Descriptor.Order + 250)
+                .SetOrder(ResolveValidatedUpfrontTokens.Descriptor.Order + 250)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
 

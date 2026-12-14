@@ -24,5 +24,10 @@ public enum OpenIddictClientEndpointType
     /// <summary>
     /// Post-logout redirection endpoint.
     /// </summary>
-    PostLogoutRedirection = 2
+    PostLogoutRedirection = 2,
+
+    /// <summary>
+    /// Backchannel logout endpoint.
+    /// </summary>
+    BackchannelLogout = 3
 }

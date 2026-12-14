@@ -44,8 +44,12 @@ public static partial class OpenIddictClientHandlers
         ValidateAuthenticationDemand.Descriptor,
         ResolveClientRegistrationFromAuthenticationContext.Descriptor,
         EvaluateValidatedUpfrontTokens.Descriptor,
-        ResolveValidatedStateToken.Descriptor,
-        ValidateRequiredStateToken.Descriptor,
+        ResolveValidatedUpfrontTokens.Descriptor,
+        ValidateRequiredUpfrontTokens.Descriptor,
+        ResolveClientRegistrationFromBackchannelLogoutToken.Descriptor,
+        ValidateBackchannelLogoutToken.Descriptor,
+        ValidateBackchannelLogoutTokenWellknownClaims.Descriptor,
+        ValidateBackchannelLogoutTokenAudience.Descriptor,
         ValidateStateToken.Descriptor,
         ResolveHostAuthenticationPropertiesFromStateToken.Descriptor,
         ResolveNonceFromStateToken.Descriptor,
@@ -118,6 +122,7 @@ public static partial class OpenIddictClientHandlers
          * Challenge processing:
          */
         ValidateChallengeDemand.Descriptor,
+        AttachDefaultChallengeError.Descriptor,
         ResolveClientRegistrationFromChallengeContext.Descriptor,
         AttachGrantTypeAndResponseType.Descriptor,
         EvaluateGeneratedChallengeTokens.Descriptor,
@@ -263,6 +268,7 @@ public static partial class OpenIddictClientHandlers
             }
 
             context.EndpointType =
+                Matches(context.Options.BackchannelLogoutEndpointUris)     ? OpenIddictClientEndpointType.BackchannelLogout     :
                 Matches(context.Options.RedirectionEndpointUris)           ? OpenIddictClientEndpointType.Redirection           :
                 Matches(context.Options.PostLogoutRedirectionEndpointUris) ? OpenIddictClientEndpointType.PostLogoutRedirection :
                                                                              OpenIddictClientEndpointType.Unknown;
@@ -276,7 +282,7 @@ public static partial class OpenIddictClientHandlers
                     var candidate = candidates[index];
                     if (candidate.IsAbsoluteUri)
                     {
-                        if (Equals(candidate, context.RequestUri))
+                        if (OpenIddictHelpers.IsEquivalentTo(candidate, context.RequestUri))
                         {
                             return true;
                         }
@@ -286,7 +292,8 @@ public static partial class OpenIddictClientHandlers
                     {
                         var uri = OpenIddictHelpers.CreateAbsoluteUri(context.BaseUri, candidate);
                         if (!OpenIddictHelpers.IsImplicitFileUri(uri) &&
-                             OpenIddictHelpers.IsBaseOf(context.BaseUri, uri) && Equals(uri, context.RequestUri))
+                             OpenIddictHelpers.IsBaseOf(context.BaseUri, uri) &&
+                             OpenIddictHelpers.IsEquivalentTo(uri, context.RequestUri))
                         {
                             return true;
                         }
@@ -295,22 +302,6 @@ public static partial class OpenIddictClientHandlers
 
                 return false;
             }
-
-            static bool Equals(Uri left, Uri right) =>
-                string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase) &&
-                left.Port == right.Port &&
-                // Note: paths are considered equivalent even if the casing isn't identical or if one of the two
-                // paths only differs by a trailing slash, which matches the classical behavior seen on ASP.NET,
-                // Microsoft.Owin/Katana and ASP.NET Core. Developers who prefer a different behavior can remove
-                // this handler and replace it by a custom version implementing a more strict comparison logic.
-                (string.Equals(left.AbsolutePath, right.AbsolutePath, StringComparison.OrdinalIgnoreCase) ||
-                 (left.AbsolutePath.Length == right.AbsolutePath.Length + 1 &&
-                  left.AbsolutePath.StartsWith(right.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  left.AbsolutePath[^1] is '/') ||
-                 (right.AbsolutePath.Length == left.AbsolutePath.Length + 1 &&
-                  right.AbsolutePath.StartsWith(left.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  right.AbsolutePath[^1] is '/'));
         }
     }
 
@@ -353,6 +344,9 @@ public static partial class OpenIddictClientHandlers
                         throw new InvalidOperationException(SR.GetResourceString(SR.ID0358));
                     }
 
+                    break;
+
+                case OpenIddictClientEndpointType.BackchannelLogout:
                     break;
 
                 case OpenIddictClientEndpointType.Unknown when !string.IsNullOrEmpty(context.Nonce):
@@ -461,8 +455,12 @@ public static partial class OpenIddictClientHandlers
             //
             // Client registrations/configurations that need to be resolved as part of authentication demands
             // triggered from the redirection or post-logout redirection requests are handled elsewhere.
+            //
+            // Note: for backchannel logout requests, the client registration is resolved
+            // from the issuer of the logout token by a specialized handler.
             if (context.EndpointType is OpenIddictClientEndpointType.PostLogoutRedirection or
-                                        OpenIddictClientEndpointType.Redirection)
+                                        OpenIddictClientEndpointType.Redirection           or
+                                        OpenIddictClientEndpointType.BackchannelLogout)
             {
                 return;
             }
@@ -577,6 +575,17 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            (context.ExtractBackchannelLogoutToken,
+             context.RequireBackchannelLogoutToken,
+             context.ValidateBackchannelLogoutToken,
+             context.RejectBackchannelLogoutToken) = context.EndpointType switch
+            {
+                // A logout token MUST be sent as part of a backchannel logout request and MUST be valid.
+                OpenIddictClientEndpointType.BackchannelLogout => (true, true, true, true),
+
+                _ => (false, false, false, false)
+            };
+
             (context.ExtractStateToken,
              context.RequireStateToken,
              context.ValidateStateToken,
@@ -604,16 +613,16 @@ public static partial class OpenIddictClientHandlers
     }
 
     /// <summary>
-    /// Contains the logic responsible for resolving the state token to validate upfront from the incoming request.
+    /// Contains the logic responsible for resolving the tokens to validate upfront from the incoming request.
     /// </summary>
-    public sealed class ResolveValidatedStateToken : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    public sealed class ResolveValidatedUpfrontTokens : IOpenIddictClientHandler<ProcessAuthenticationContext>
     {
         /// <summary>
         /// Gets the default descriptor definition assigned to this handler.
         /// </summary>
         public static OpenIddictClientHandlerDescriptor Descriptor { get; }
             = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
-                .UseSingletonHandler<ResolveValidatedStateToken>()
+                .UseSingletonHandler<ResolveValidatedUpfrontTokens>()
                 .SetOrder(EvaluateValidatedUpfrontTokens.Descriptor.Order + 1_000)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
@@ -622,6 +631,14 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessAuthenticationContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            context.BackchannelLogoutToken = context.EndpointType switch
+            {
+                OpenIddictClientEndpointType.BackchannelLogout
+                    when context.ExtractBackchannelLogoutToken => context.Request.LogoutToken,
+
+                _ => null
+            };
 
             context.StateToken = context.EndpointType switch
             {
@@ -636,19 +653,19 @@ public static partial class OpenIddictClientHandlers
     }
 
     /// <summary>
-    /// Contains the logic responsible for rejecting authentication demands that lack the required state token.
+    /// Contains the logic responsible for rejecting authentication demands that lack the required upfront tokens.
     /// </summary>
-    public sealed class ValidateRequiredStateToken : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    public sealed class ValidateRequiredUpfrontTokens : IOpenIddictClientHandler<ProcessAuthenticationContext>
     {
         /// <summary>
         /// Gets the default descriptor definition assigned to this handler.
         /// </summary>
         public static OpenIddictClientHandlerDescriptor Descriptor { get; }
             = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
-                .UseSingletonHandler<ValidateRequiredStateToken>()
+                .UseSingletonHandler<ValidateRequiredUpfrontTokens>()
                 // Note: this handler is registered with a high gap to allow handlers
                 // that do token extraction to be executed before this handler runs.
-                .SetOrder(ResolveValidatedStateToken.Descriptor.Order + 50_000)
+                .SetOrder(ResolveValidatedUpfrontTokens.Descriptor.Order + 50_000)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
 
@@ -657,12 +674,393 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            if (context.RequireStateToken && string.IsNullOrEmpty(context.StateToken))
+            if ((context.RequireBackchannelLogoutToken && string.IsNullOrEmpty(context.BackchannelLogoutToken)) ||
+                (context.RequireStateToken             && string.IsNullOrEmpty(context.StateToken)))
             {
                 context.Reject(
                     error: Errors.MissingToken,
                     description: SR.GetResourceString(SR.ID2000),
                     uri: SR.FormatID8000(SR.ID2000));
+
+                return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for resolving the client registration and the server configuration
+    /// from the issuer and audiences of the backchannel logout token resolved from the context, if applicable.
+    /// </summary>
+    public sealed class ResolveClientRegistrationFromBackchannelLogoutToken : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
+                .AddFilter<RequireBackchannelLogoutTokenValidated>()
+                .UseSingletonHandler<ResolveClientRegistrationFromBackchannelLogoutToken>()
+                .SetOrder(ValidateRequiredUpfrontTokens.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (string.IsNullOrEmpty(context.BackchannelLogoutToken))
+            {
+                return;
+            }
+
+            if (context.Registration is null)
+            {
+                // The token is not trusted at this stage: its claims are only used to select the
+                // registration whose signing keys will be used to validate the token later.
+                string? issuer;
+                string[] audiences;
+
+                try
+                {
+                    var token = context.Options.JsonWebTokenHandler.ReadJsonWebToken(context.BackchannelLogoutToken);
+                    issuer = token.Issuer;
+                    audiences = [.. token.Audiences];
+                }
+
+                catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
+                {
+                    context.Logger.LogTrace(6000, exception, SR.GetResourceString(SR.ID6000), context.BackchannelLogoutToken);
+
+                    context.Reject(
+                        error: Errors.InvalidToken,
+                        description: SR.GetResourceString(SR.ID2216),
+                        uri: SR.FormatID8000(SR.ID2216));
+
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(issuer) || !Uri.TryCreate(issuer, UriKind.Absolute, out Uri? uri) ||
+                    OpenIddictHelpers.IsImplicitFileUri(uri))
+                {
+                    context.Reject(
+                        error: Errors.InvalidToken,
+                        description: SR.GetResourceString(SR.ID2216),
+                        uri: SR.FormatID8000(SR.ID2216));
+
+                    return;
+                }
+
+                // When multiple registrations match the issuer and the audience used in the token, throw an exception.
+                var registrations = context.Options.Registrations.FindAll(registration => registration.Issuer == uri &&
+                    !string.IsNullOrEmpty(registration.ClientId) && audiences.Contains(registration.ClientId, StringComparer.Ordinal));
+
+                if (registrations.Count is > 1)
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0536));
+                }
+
+                if (registrations is not [OpenIddictClientRegistration registration])
+                {
+                    context.Reject(
+                        error: Errors.InvalidToken,
+                        description: SR.GetResourceString(SR.ID2217),
+                        uri: SR.FormatID8000(SR.ID2217));
+
+                    return;
+                }
+
+                context.Registration = registration;
+            }
+
+            // Resolve and attach the server configuration to the context if none has been set already.
+            if (context.Configuration is null)
+            {
+                if (context.Registration.ConfigurationManager is null)
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0422));
+                }
+
+                try
+                {
+                    context.Configuration = await context.Registration.ConfigurationManager
+                        .GetConfigurationAsync(context.CancellationToken)
+                        .WaitAsync(context.CancellationToken)
+                        ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0140));
+                }
+
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
+                {
+                    context.Logger.LogError(6219, exception, SR.GetResourceString(SR.ID6219));
+
+                    context.Reject(
+                        error: Errors.ServerError,
+                        description: SR.GetResourceString(SR.ID2170),
+                        uri: SR.FormatID8000(SR.ID2170));
+
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for validating the backchannel logout token resolved from the context.
+    /// </summary>
+    public sealed class ValidateBackchannelLogoutToken : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    {
+        private readonly IOpenIddictClientDispatcher _dispatcher;
+
+        public ValidateBackchannelLogoutToken(IOpenIddictClientDispatcher dispatcher)
+            => _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
+                .AddFilter<RequireBackchannelLogoutTokenValidated>()
+                .UseSingletonHandler<ValidateBackchannelLogoutToken>()
+                .SetOrder(ResolveClientRegistrationFromBackchannelLogoutToken.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (string.IsNullOrEmpty(context.BackchannelLogoutToken))
+            {
+                return;
+            }
+
+            var notification = new ValidateTokenContext(context.Transaction)
+            {
+                // Note: for backchannel logout tokens, audience validation is enforced by a specialized handler
+                // and presenter validation is not applicable as these tokens don't contain an "azp" claim.
+                DisableAudienceValidation = true,
+                DisablePresenterValidation = true,
+                Token = context.BackchannelLogoutToken,
+                ValidTokenTypes = { TokenTypeIdentifiers.Private.BackchannelLogoutToken }
+            };
+
+            await _dispatcher.DispatchAsync(notification);
+
+            if (notification.IsRequestHandled)
+            {
+                context.HandleRequest();
+                return;
+            }
+
+            if (notification.IsRequestSkipped)
+            {
+                context.SkipRequest();
+                return;
+            }
+
+            if (notification.IsRejected)
+            {
+                if (context.RejectBackchannelLogoutToken)
+                {
+                    context.Reject(
+                        error: notification.Error ?? Errors.InvalidRequest,
+                        description: notification.ErrorDescription,
+                        uri: notification.ErrorUri);
+                    return;
+                }
+
+                return;
+            }
+
+            context.BackchannelLogoutTokenPrincipal = notification.Principal;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for validating the well-known claims contained in the backchannel logout token.
+    /// </summary>
+    public sealed class ValidateBackchannelLogoutTokenWellknownClaims : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
+                .AddFilter<RequireBackchannelLogoutTokenPrincipal>()
+                .UseSingletonHandler<ValidateBackchannelLogoutTokenWellknownClaims>()
+                .SetOrder(ValidateBackchannelLogoutToken.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            Debug.Assert(context.BackchannelLogoutTokenPrincipal is { Identity: ClaimsIdentity }, SR.GetResourceString(SR.ID4006));
+
+            foreach (var group in context.BackchannelLogoutTokenPrincipal.Claims
+                .GroupBy(static claim => claim.Type, StringComparer.Ordinal)
+                .ToDictionary(static group => group.Key, group => group.ToList(), StringComparer.Ordinal)
+                .Where(static group => !ValidateClaimGroup(group.Key, group.Value)))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.FormatID2121(group.Key),
+                    uri: SR.FormatID8000(SR.ID2121));
+
+                return ValueTask.CompletedTask;
+            }
+
+            // Backchannel logout tokens MUST contain the "iss", "aud", "iat", "exp", "jti" and "events" claims.
+            // For more information, see https://openid.net/specs/openid-connect-backchannel-1_0.html#LogoutToken.
+            foreach (var claim in (ReadOnlySpan<string>)
+            [
+                Claims.Issuer, Claims.Audience, Claims.IssuedAt,
+                Claims.ExpiresAt, Claims.JwtId, Claims.Events
+            ])
+            {
+                if (!context.BackchannelLogoutTokenPrincipal.HasClaim(claim))
+                {
+                    context.Reject(
+                        error: Errors.InvalidRequest,
+                        description: SR.FormatID2122(claim),
+                        uri: SR.FormatID8000(SR.ID2122));
+
+                    return ValueTask.CompletedTask;
+                }
+            }
+
+            // Backchannel logout tokens MUST contain a "sub" claim, a "sid" claim or both.
+            if (!context.BackchannelLogoutTokenPrincipal.HasClaim(Claims.Subject) &&
+                !context.BackchannelLogoutTokenPrincipal.HasClaim(Claims.SessionId))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2215),
+                    uri: SR.FormatID8000(SR.ID2215));
+
+                return ValueTask.CompletedTask;
+            }
+
+            // Backchannel logout tokens MUST NOT contain a "nonce" claim, which prevents
+            // them from being confused with identity tokens (and used as such by an attacker).
+            if (context.BackchannelLogoutTokenPrincipal.HasClaim(Claims.Nonce))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2214),
+                    uri: SR.FormatID8000(SR.ID2214));
+
+                return ValueTask.CompletedTask;
+            }
+
+            // The "events" claim MUST be a JSON object containing a "http://schemas.openid.net/event/backchannel-logout"
+            // member that is itself a JSON object (typically empty).
+            if (!HasBackchannelLogoutEventClaim(context.BackchannelLogoutTokenPrincipal.GetClaim(Claims.Events)))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2213),
+                    uri: SR.FormatID8000(SR.ID2213));
+
+                return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
+
+            static bool HasBackchannelLogoutEventClaim(string? value)
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    return false;
+                }
+
+                try
+                {
+                    using var document = JsonDocument.Parse(value);
+
+                    return document.RootElement is { ValueKind: JsonValueKind.Object } root &&
+                        root.TryGetProperty("http://schemas.openid.net/event/backchannel-logout", out JsonElement node) &&
+                        node.ValueKind is JsonValueKind.Object;
+                }
+
+                catch (JsonException)
+                {
+                    return false;
+                }
+            }
+
+            static bool ValidateClaimGroup(string name, List<Claim> values) => name switch
+            {
+                // The following claims MUST be represented as unique strings.
+                Claims.Issuer or Claims.JwtId or Claims.Nonce or Claims.SessionId or Claims.Subject
+                    => values is [{ ValueType: ClaimValueTypes.String }],
+
+                // The following claims MUST be represented as unique strings or array of strings.
+                Claims.Audience
+                    => values.TrueForAll(static value => value.ValueType is ClaimValueTypes.String) ||
+                       (values is [{ ValueType: JsonClaimValueTypes.JsonArray, Value: string value }] &&
+                        JsonSerializer.Deserialize(value, OpenIddictSerializer.Default.JsonElement)
+                            is { ValueKind: JsonValueKind.Array } element &&
+                        OpenIddictHelpers.ValidateArrayElements(element, JsonValueKind.String)),
+
+                // The following claims MUST be represented as unique numeric dates.
+                Claims.ExpiresAt or Claims.IssuedAt or Claims.NotBefore
+                    => values is [{ ValueType: ClaimValueTypes.Integer    or ClaimValueTypes.Integer32 or
+                                               ClaimValueTypes.Integer64  or ClaimValueTypes.Double    or
+                                               ClaimValueTypes.UInteger32 or ClaimValueTypes.UInteger64 }],
+
+                // The "events" claim MUST be represented as a unique JSON object.
+                Claims.Events => values is [{ ValueType: JsonClaimValueTypes.Json }],
+
+                // Claims that are not in the well-known list can be of any type.
+                _ => true
+            };
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for validating the audience returned in the backchannel logout token.
+    /// </summary>
+    public sealed class ValidateBackchannelLogoutTokenAudience : IOpenIddictClientHandler<ProcessAuthenticationContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
+                .AddFilter<RequireBackchannelLogoutTokenPrincipal>()
+                .UseSingletonHandler<ValidateBackchannelLogoutTokenAudience>()
+                .SetOrder(ValidateBackchannelLogoutTokenWellknownClaims.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessAuthenticationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            Debug.Assert(context.BackchannelLogoutTokenPrincipal is { Identity: ClaimsIdentity }, SR.GetResourceString(SR.ID4006));
+
+            // The client identifier of the application MUST be included in the audiences of the logout token.
+            // See https://openid.net/specs/openid-connect-backchannel-1_0.html#Validation for more information.
+            var audiences = context.BackchannelLogoutTokenPrincipal.GetClaims(Claims.Audience);
+            if (string.IsNullOrEmpty(context.Registration.ClientId) ||
+                !audiences.Contains(context.Registration.ClientId, StringComparer.Ordinal))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2123),
+                    uri: SR.FormatID8000(SR.ID2123));
 
                 return ValueTask.CompletedTask;
             }
@@ -688,7 +1086,7 @@ public static partial class OpenIddictClientHandlers
             = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
                 .AddFilter<RequireStateTokenValidated>()
                 .UseSingletonHandler<ValidateStateToken>()
-                .SetOrder(ValidateRequiredStateToken.Descriptor.Order + 1_000)
+                .SetOrder(ValidateBackchannelLogoutTokenAudience.Descriptor.Order + 1_000)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
 
@@ -4680,6 +5078,7 @@ public static partial class OpenIddictClientHandlers
 
             // Create a composite principal containing claims resolved from the token principals that were extracted.
             context.MergedPrincipal = CreateMergedPrincipal(
+                context.BackchannelLogoutTokenPrincipal,
                 context.FrontchannelIdentityTokenPrincipal,
                 context.BackchannelIdentityTokenPrincipal,
                 context.UserInfoTokenPrincipal);
@@ -4852,85 +5251,92 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            if (context.EndpointType is not OpenIddictClientEndpointType.Unknown)
+            switch (context.EndpointType)
             {
-                throw new InvalidOperationException(SR.GetResourceString(SR.ID0006));
+                case OpenIddictClientEndpointType.BackchannelLogout:
+                case OpenIddictClientEndpointType.Unknown:
+                    break;
+
+                default: throw new InvalidOperationException(SR.GetResourceString(SR.ID0006));
             }
 
-            // If an explicit grant type was specified, ensure it is supported by OpenIddict and enabled
-            // in the client options and that an explicit response type was also set, if applicable.
-            if (!string.IsNullOrEmpty(context.GrantType))
+            if (context.EndpointType is OpenIddictClientEndpointType.Unknown)
             {
-                if (context.GrantType is not (
-                    GrantTypes.AuthorizationCode or GrantTypes.DeviceCode or GrantTypes.Implicit))
+                // If an explicit grant type was specified, ensure it is supported by OpenIddict and enabled
+                // in the client options and that an explicit response type was also set, if applicable.
+                if (!string.IsNullOrEmpty(context.GrantType))
                 {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0296));
+                    if (context.GrantType is not (
+                        GrantTypes.AuthorizationCode or GrantTypes.DeviceCode or GrantTypes.Implicit))
+                    {
+                        throw new InvalidOperationException(SR.GetResourceString(SR.ID0296));
+                    }
+
+                    if (!context.Options.GrantTypes.Contains(context.GrantType))
+                    {
+                        throw new InvalidOperationException(SR.FormatID0359(context.GrantType));
+                    }
+
+                    if (context.GrantType is GrantTypes.AuthorizationCode or GrantTypes.Implicit &&
+                        string.IsNullOrEmpty(context.ResponseType))
+                    {
+                        throw new InvalidOperationException(SR.GetResourceString(SR.ID0444));
+                    }
                 }
 
-                if (!context.Options.GrantTypes.Contains(context.GrantType))
+                // If a response type was explicitly specified, ensure a grant type was also set unless
+                // the special response_type=none - for which no grant type is defined - was specified.
+                if (!string.IsNullOrEmpty(context.ResponseType) && context.ResponseType is not ResponseTypes.None &&
+                     string.IsNullOrEmpty(context.GrantType))
                 {
-                    throw new InvalidOperationException(SR.FormatID0359(context.GrantType));
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0445));
                 }
 
-                if (context.GrantType is (GrantTypes.AuthorizationCode or GrantTypes.Implicit) &&
-                    string.IsNullOrEmpty(context.ResponseType))
+                // Ensure signing/and encryption credentials are present as they are required to protect state tokens.
+                if (context.GrantType is not GrantTypes.DeviceCode)
                 {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0444));
-                }
-            }
+                    if (context.Options.EncryptionCredentials.Count is 0)
+                    {
+                        throw new InvalidOperationException(SR.GetResourceString(SR.ID0357));
+                    }
 
-            // If a response type was explicitly specified, ensure a grant type was also set unless
-            // the special response_type=none - for which no grant type is defined - was specified.
-            if (!string.IsNullOrEmpty(context.ResponseType) && context.ResponseType is not ResponseTypes.None &&
-                 string.IsNullOrEmpty(context.GrantType))
-            {
-                throw new InvalidOperationException(SR.GetResourceString(SR.ID0445));
-            }
-
-            // Ensure signing/and encryption credentials are present as they are required to protect state tokens.
-            if (context.GrantType is not GrantTypes.DeviceCode)
-            {
-                if (context.Options.EncryptionCredentials.Count is 0)
-                {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0357));
+                    if (context.Options.SigningCredentials.Count is 0)
+                    {
+                        throw new InvalidOperationException(SR.GetResourceString(SR.ID0358));
+                    }
                 }
 
-                if (context.Options.SigningCredentials.Count is 0)
+                if (context.Registration is null && string.IsNullOrEmpty(context.RegistrationId) &&
+                    context.Issuer       is null && string.IsNullOrEmpty(context.ProviderName) &&
+                    context.Options.Registrations.Count is not 1)
                 {
-                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0358));
+                    throw context.Options.Registrations.Count is 0
+                        ? new InvalidOperationException(SR.GetResourceString(SR.ID0304))
+                        : new InvalidOperationException(SR.GetResourceString(SR.ID0305));
                 }
-            }
 
-            if (context.Registration is null && string.IsNullOrEmpty(context.RegistrationId) &&
-                context.Issuer       is null && string.IsNullOrEmpty(context.ProviderName) &&
-                context.Options.Registrations.Count is not 1)
-            {
-                throw context.Options.Registrations.Count is 0
-                    ? new InvalidOperationException(SR.GetResourceString(SR.ID0304))
-                    : new InvalidOperationException(SR.GetResourceString(SR.ID0305));
-            }
+                if (context.Principal is not { Identity: ClaimsIdentity })
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0011));
+                }
 
-            if (context.Principal is not { Identity: ClaimsIdentity })
-            {
-                throw new InvalidOperationException(SR.GetResourceString(SR.ID0011));
-            }
+                if (context.Principal.Identity.IsAuthenticated)
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0425));
+                }
 
-            if (context.Principal.Identity.IsAuthenticated)
-            {
-                throw new InvalidOperationException(SR.GetResourceString(SR.ID0425));
-            }
+                if (context.Principal.HasClaim(Claims.Subject))
+                {
+                    throw new InvalidOperationException(SR.GetResourceString(SR.ID0426));
+                }
 
-            if (context.Principal.HasClaim(Claims.Subject))
-            {
-                throw new InvalidOperationException(SR.GetResourceString(SR.ID0426));
-            }
-
-            foreach (var group in context.Principal.Claims
-                .GroupBy(static claim => claim.Type, StringComparer.Ordinal)
-                .ToDictionary(static group => group.Key, static group => group.ToList(), StringComparer.Ordinal)
-                .Where(static group => !ValidateClaimGroup(group.Key, group.Value)))
-            {
-                throw new InvalidOperationException(SR.FormatID0424(group.Key));
+                foreach (var group in context.Principal.Claims
+                    .GroupBy(static claim => claim.Type, StringComparer.Ordinal)
+                    .ToDictionary(static group => group.Key, static group => group.ToList(), StringComparer.Ordinal)
+                    .Where(static group => !ValidateClaimGroup(group.Key, group.Value)))
+                {
+                    throw new InvalidOperationException(SR.FormatID0424(group.Key));
+                }
             }
 
             static bool ValidateClaimGroup(string name, List<Claim> values) => name switch
@@ -4960,6 +5366,35 @@ public static partial class OpenIddictClientHandlers
     }
 
     /// <summary>
+    /// Contains the logic responsible for ensuring that the challenge response contains an appropriate error.
+    /// </summary>
+    public sealed class AttachDefaultChallengeError : IOpenIddictClientHandler<ProcessChallengeContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessChallengeContext>()
+                .AddFilter<RequireBackchannelLogoutRequest>()
+                .UseSingletonHandler<AttachDefaultChallengeError>()
+                .SetOrder(ValidateChallengeDemand.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessChallengeContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            context.Response.Error ??= Errors.InvalidRequest;
+            context.Response.ErrorDescription ??= SR.GetResourceString(SR.ID2212);
+            context.Response.ErrorUri ??= SR.FormatID8000(SR.ID2212);
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
     /// Contains the logic responsible for resolving the client registration applicable to the challenge demand.
     /// </summary>
     public sealed class ResolveClientRegistrationFromChallengeContext : IOpenIddictClientHandler<ProcessChallengeContext>
@@ -4975,7 +5410,7 @@ public static partial class OpenIddictClientHandlers
         public static OpenIddictClientHandlerDescriptor Descriptor { get; }
             = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessChallengeContext>()
                 .UseSingletonHandler<ResolveClientRegistrationFromChallengeContext>()
-                .SetOrder(ValidateChallengeDemand.Descriptor.Order + 1_000)
+                .SetOrder(AttachDefaultChallengeError.Descriptor.Order + 1_000)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
 
@@ -4983,6 +5418,11 @@ public static partial class OpenIddictClientHandlers
         public async ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return;
+            }
 
             context.Registration ??= context switch
             {
@@ -5078,6 +5518,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not negotiate a flow if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             // If an explicit grant or response type was specified, don't overwrite it.
             if (!string.IsNullOrEmpty(context.GrantType) || !string.IsNullOrEmpty(context.ResponseType))
@@ -5303,6 +5749,12 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            // Do not attach a state token if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             // In OpenIddict, per-authorization demand values are stored in an encrypted and signed token
             // called "state token", that allows flowing per-authorization demand data like the issuer
             // targeted by the authorization demand or secret values like the code verifier used to
@@ -5345,6 +5797,11 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             Debug.Assert(context.Principal is { Identity: ClaimsIdentity }, SR.GetResourceString(SR.ID4006));
 
             context.Principal.SetClaim(Claims.Private.HostProperties, context.Properties);
@@ -5371,6 +5828,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not attach a client identifier if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             context.ClientId ??= context.Registration.ClientId switch
             {
@@ -5411,6 +5874,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not attach a redirect_uri if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             // Don't overwrite the redirect_uri if one was already explicitly attached.
             if (context.RedirectUri is not null)
@@ -5462,6 +5931,12 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            // Do not attach scopes if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             // If an explicit set of scopes was specified, don't overwrite it.
             if (context.Scopes.Count is > 0)
             {
@@ -5506,6 +5981,12 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            // Do not attach a request forgery protection if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             // Generate a new crypto-secure random identifier that will
             // be used as the non-guessable part of the state token.
             context.RequestForgeryProtection = Base64Url.EncodeToString(
@@ -5534,6 +6015,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not attach a nonce if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             // Generate a new crypto-secure random identifier that will be used as the nonce.
             //
@@ -5571,6 +6058,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not attach a code challenge if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             // Don't attach a code challenge method if no authorization code is requested as some implementations
             // (like OpenIddict server) are known to eagerly block authorization requests that specify an invalid
@@ -5665,6 +6158,12 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // Do not negotiate a response mode if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             // If an explicit response type was specified, don't overwrite it.
             if (!string.IsNullOrEmpty(context.ResponseMode))
@@ -5911,6 +6410,12 @@ public static partial class OpenIddictClientHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            // Do not attach parameters if the challenge is triggered for a backchannel logout request.
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             // Note: while the exact order of the parameters has typically no effect on how requests
             // are handled by an authorization server, client_id and redirect_uri are deliberately
             // set first so that they appear early in the URI (when GET requests are used), making
@@ -5992,7 +6497,16 @@ public static partial class OpenIddictClientHandlers
             {
                 foreach (var parameter in context.Parameters)
                 {
-                    context.Request.SetParameter(parameter.Key, parameter.Value);
+                    switch (context.EndpointType)
+                    {
+                        case OpenIddictClientEndpointType.BackchannelLogout:
+                            context.Response.SetParameter(parameter.Key, parameter.Value);
+                            break;
+
+                        default:
+                            context.Request.SetParameter(parameter.Key, parameter.Value);
+                            break;
+                    }
                 }
             }
 
@@ -6324,6 +6838,11 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             context.SendPushedAuthorizationRequest = context.GrantType switch
             {
@@ -7087,6 +7606,11 @@ public static partial class OpenIddictClientHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             if (!context.SendPushedAuthorizationRequest && context.Configuration.RequirePushedAuthorizationRequests is true)
             {

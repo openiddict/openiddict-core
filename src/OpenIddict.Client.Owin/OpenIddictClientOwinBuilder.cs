@@ -101,6 +101,16 @@ public sealed class OpenIddictClientOwinBuilder
         => Configure(options => options.DisableTransportSecurityRequirement = true);
 
     /// <summary>
+    /// Enables the pass-through mode for the OpenID Connect backchannel logout endpoint.
+    /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
+    /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
+    /// can be handled at a later stage (in a custom middleware or in a MVC controller, for instance).
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictClientOwinBuilder"/> instance.</returns>
+    public OpenIddictClientOwinBuilder EnableBackchannelLogoutEndpointPassthrough()
+        => Configure(options => options.EnableBackchannelLogoutEndpointPassthrough = true);
+
+    /// <summary>
     /// Enables the pass-through mode for the OpenID Connect post-logout redirection endpoint.
     /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
     /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
@@ -151,6 +161,13 @@ public sealed class OpenIddictClientOwinBuilder
 
         return Configure(options => options.CookieManager = manager);
     }
+
+    /// <summary>
+    /// Suppresses indentation for the JSON responses returned by the OWIN host.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictClientOwinBuilder"/> instance.</returns>
+    public OpenIddictClientOwinBuilder SuppressJsonResponseIndentation()
+        => Configure(options => options.SuppressJsonResponseIndentation = true);
 
     /// <inheritdoc/>
     [EditorBrowsable(EditorBrowsableState.Never)]

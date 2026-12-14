@@ -13,6 +13,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore;
@@ -49,6 +50,7 @@ public static partial class OpenIddictClientAspNetCoreHandlers
          */
         ValidateChallengeType.Descriptor,
         ResolveHostChallengeProperties.Descriptor,
+        AttachHostChallengeError.Descriptor,
         ValidateTransportSecurityRequirementForChallenge.Descriptor,
         AttachNonDefaultResponseMode.Descriptor,
         GenerateLoginCorrelationCookie.Descriptor,
@@ -244,6 +246,78 @@ public static partial class OpenIddictClientAspNetCoreHandlers
             }
 
             else if (HttpMethods.IsPost(request.Method))
+            {
+                // See http://openid.net/specs/openid-connect-core-1_0.html#FormSerialization for more information.
+                if (string.IsNullOrEmpty(request.ContentType))
+                {
+                    context.Logger.LogInformation(6138, SR.GetResourceString(SR.ID6138), HeaderNames.ContentType);
+
+                    context.Reject(
+                        error: Errors.InvalidRequest,
+                        description: SR.FormatID2081(HeaderNames.ContentType),
+                        uri: SR.FormatID8000(SR.ID2081));
+
+                    return;
+                }
+
+                // May have media/type; charset=utf-8, allow partial match.
+                if (!request.ContentType.StartsWith("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Logger.LogInformation(6139, SR.GetResourceString(SR.ID6139), HeaderNames.ContentType, request.ContentType);
+
+                    context.Reject(
+                        error: Errors.InvalidRequest,
+                        description: SR.FormatID2082(HeaderNames.ContentType),
+                        uri: SR.FormatID8000(SR.ID2082));
+
+                    return;
+                }
+
+                context.Transaction.Request = new OpenIddictRequest(await request.ReadFormAsync(context.CancellationToken));
+            }
+
+            else
+            {
+                context.Logger.LogInformation(6137, SR.GetResourceString(SR.ID6137), request.Method);
+
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2084),
+                    uri: SR.FormatID8000(SR.ID2084));
+
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for extracting OpenID Connect requests from POST HTTP requests.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class ExtractPostRequest<TContext> : IOpenIddictClientHandler<TContext> where TContext : BaseValidatingContext
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<TContext>()
+                .AddFilter<RequireHttpRequest>()
+                .UseSingletonHandler<ExtractPostRequest<TContext>>()
+                .SetOrder(ExtractGetOrPostRequest<TContext>.Descriptor.Order + 1_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(TContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var request = context.Transaction.GetHttpRequest()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            if (HttpMethods.IsPost(request.Method))
             {
                 // See http://openid.net/specs/openid-connect-core-1_0.html#FormSerialization for more information.
                 if (string.IsNullOrEmpty(request.ContentType))
@@ -611,6 +685,41 @@ public static partial class OpenIddictClientAspNetCoreHandlers
 
             static string? GetProperty(AuthenticationProperties properties, string name)
                 => properties.Items.TryGetValue(name, out string? value) ? value : null;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for attaching the error details using the ASP.NET Core authentication properties.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class AttachHostChallengeError : IOpenIddictClientHandler<ProcessChallengeContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessChallengeContext>()
+                .AddFilter<RequireHttpRequest>()
+                .AddFilter<RequireBackchannelLogoutRequest>()
+                .UseSingletonHandler<AttachHostChallengeError>()
+                .SetOrder(AttachDefaultChallengeError.Descriptor.Order - 500)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessChallengeContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            var properties = context.Transaction.GetProperty<AuthenticationProperties>(typeof(AuthenticationProperties).FullName!);
+            if (properties is not null)
+            {
+                context.Response.Error = properties.GetString(Properties.Error);
+                context.Response.ErrorDescription = properties.GetString(Properties.ErrorDescription);
+                context.Response.ErrorUri = properties.GetString(Properties.ErrorUri);
+            }
+
+            return ValueTask.CompletedTask;
         }
     }
 
@@ -1161,6 +1270,62 @@ public static partial class OpenIddictClientAspNetCoreHandlers
     }
 
     /// <summary>
+    /// Contains the logic responsible for processing OpenID Connect responses that must be returned as JSON.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class ProcessJsonResponse<TContext> : IOpenIddictClientHandler<TContext> where TContext : BaseRequestContext
+    {
+        private readonly IOptionsMonitor<OpenIddictClientAspNetCoreOptions> _options;
+
+        public ProcessJsonResponse(IOptionsMonitor<OpenIddictClientAspNetCoreOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictClientHandlerDescriptor Descriptor { get; }
+            = OpenIddictClientHandlerDescriptor.CreateBuilder<TContext>()
+                .AddFilter<RequireHttpRequest>()
+                .UseSingletonHandler<ProcessJsonResponse<TContext>>()
+                .SetOrder(500_000)
+                .SetType(OpenIddictClientHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(TContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            Debug.Assert(context.Transaction.Response is not null, SR.GetResourceString(SR.ID4007));
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var response = context.Transaction.GetHttpRequest()?.HttpContext.Response
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            context.Logger.LogInformation(6142, SR.GetResourceString(SR.ID6142), context.Transaction.Response);
+
+            using var stream = new MemoryStream();
+            using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+            {
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                Indented = !_options.CurrentValue.SuppressJsonResponseIndentation
+            });
+
+            context.Transaction.Response.WriteTo(writer);
+            writer.Flush();
+
+            response.ContentLength = stream.Length;
+            response.ContentType = "application/json;charset=UTF-8";
+
+            stream.Seek(offset: 0, loc: SeekOrigin.Begin);
+            await stream.CopyToAsync(response.Body, 4096, context.CancellationToken);
+
+            context.HandleRequest();
+        }
+    }
+
+    /// <summary>
     /// Contains the logic responsible for processing OpenID Connect responses that must be handled by another
     /// middleware in the pipeline at a later stage (e.g an ASP.NET Core MVC action or a NancyFX module).
     /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
@@ -1178,7 +1343,7 @@ public static partial class OpenIddictClientAspNetCoreHandlers
                 .AddFilter<RequireErrorPassthroughEnabled>()
                 .AddFilter<TFilter>()
                 .UseSingletonHandler<ProcessPassthroughErrorResponse<TContext, TFilter>>()
-                .SetOrder(500_000)
+                .SetOrder(ProcessJsonResponse<TContext>.Descriptor.Order + 1_000)
                 .SetType(OpenIddictClientHandlerType.BuiltIn)
                 .Build();
 
@@ -1347,6 +1512,15 @@ public static partial class OpenIddictClientAspNetCoreHandlers
         public ValueTask HandleAsync(TContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var response = context.Transaction.GetHttpRequest()?.HttpContext.Response
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            response.StatusCode = 204;
+            response.ContentLength = null;
+            response.ContentType = null;
 
             context.Logger.LogInformation(6145, SR.GetResourceString(SR.ID6145));
             context.HandleRequest();
