@@ -518,15 +518,23 @@ public class AuthorizationController : Controller
         // after a successful authentication flow (e.g Google or Facebook).
         await _signInManager.SignOutAsync();
 
+        // If a login identifier can be extracted from the authentication cookie, add it
+        // to the authentication properties so that OpenIddict can resolve the associated
+        // sessions and send backchannel logout notifications to the client applications
+        // if a backchannel logout endpoint was configured in the application details.
+        var properties = new AuthenticationProperties
+        {
+            RedirectUri = "/"
+        };
+
+        properties.SetString(OpenIddictServerAspNetCoreConstants.Properties.LoginId, User.GetClaim("login_id"));
+
         // Returning a SignOutResult will ask OpenIddict to redirect the user agent
         // to the post_logout_redirect_uri specified by the client application or to
         // the RedirectUri specified in the authentication properties if none was set.
         return SignOut(
             authenticationSchemes: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
-            properties: new AuthenticationProperties
-            {
-                RedirectUri = "/"
-            });
+            properties: properties);
     }
     #endregion
 

@@ -42,6 +42,12 @@ public class OpenIddictEntityFrameworkApplication<TKey, TAuthorization, TSession
     public virtual ICollection<TAuthorization> Authorizations { get; } = new HashSet<TAuthorization>();
 
     /// <summary>
+    /// Gets or sets the backchannel logout URI of the application.
+    /// </summary>
+    [StringSyntax(StringSyntaxAttribute.Uri)]
+    public virtual string? BackchannelLogoutUri { get; set; }
+
+    /// <summary>
     /// Gets or sets the client identifier of the application.
     /// </summary>
     public virtual string? ClientId { get; set; }

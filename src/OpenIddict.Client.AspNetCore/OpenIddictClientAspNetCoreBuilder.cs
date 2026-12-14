@@ -98,6 +98,16 @@ public sealed class OpenIddictClientAspNetCoreBuilder
         => Configure(options => options.DisableTransportSecurityRequirement = true);
 
     /// <summary>
+    /// Enables the pass-through mode for the OpenID Connect backchannel logout endpoint.
+    /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
+    /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
+    /// can be handled at a later stage (in a custom middleware or in a MVC controller, for instance).
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictClientAspNetCoreBuilder"/> instance.</returns>
+    public OpenIddictClientAspNetCoreBuilder EnableBackchannelLogoutEndpointPassthrough()
+        => Configure(options => options.EnableBackchannelLogoutEndpointPassthrough = true);
+
+    /// <summary>
     /// Enables the pass-through mode for the OpenID Connect post-logout redirection endpoint.
     /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
     /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
@@ -138,6 +148,13 @@ public sealed class OpenIddictClientAspNetCoreBuilder
     /// <returns>The <see cref="OpenIddictClientAspNetCoreBuilder"/> instance.</returns>
     public OpenIddictClientAspNetCoreBuilder EnableStatusCodePagesIntegration()
         => Configure(options => options.EnableStatusCodePagesIntegration = true);
+
+    /// <summary>
+    /// Suppresses indentation for the JSON responses returned by the ASP.NET Core host.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictClientAspNetCoreBuilder"/> instance.</returns>
+    public OpenIddictClientAspNetCoreBuilder SuppressJsonResponseIndentation()
+        => Configure(options => options.SuppressJsonResponseIndentation = true);
 
     /// <inheritdoc/>
     [EditorBrowsable(EditorBrowsableState.Never)]

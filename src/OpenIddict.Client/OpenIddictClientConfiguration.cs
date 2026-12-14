@@ -103,6 +103,15 @@ public sealed class OpenIddictClientConfiguration : IPostConfigureOptions<OpenId
             .Distinct()
             .ToList());
 
+        // Implicitly add the redirect_uri attached to the client registrations to
+        // the list of backchannel logout endpoints URIs if they haven't been added.
+        options.BackchannelLogoutEndpointUris.AddRange(options.Registrations
+            .Where(static registration => registration.BackchannelLogoutUri is not null)
+            .Select(static registration => registration.BackchannelLogoutUri!)
+            .Where(uri => !options.BackchannelLogoutEndpointUris.Contains(uri))
+            .Distinct()
+            .ToList());
+
         // Sort the handlers collection using the order associated with each handler.
         options.Handlers.Sort((left, right) => left.Order.CompareTo(right.Order));
 
@@ -252,13 +261,6 @@ public sealed class OpenIddictClientConfiguration : IPostConfigureOptions<OpenId
                 builder.AddError(SR.GetResourceString(SR.ID0521));
             }
 
-            // Ensure the registration identifier doesn't contain U+001E or U+001F separators as they are
-            // used by the System.Net.Http integration to separate properties in the HTTP client names.
-            else if (registration.RegistrationId.Any(static character => character is '\u001e' or '\u001f'))
-            {
-                builder.AddError(SR.GetResourceString(SR.ID0455));
-            }
-
             if (registration.Issuer is null)
             {
                 builder.AddError(string.IsNullOrEmpty(registration.ProviderType)
@@ -366,6 +368,7 @@ public sealed class OpenIddictClientConfiguration : IPostConfigureOptions<OpenId
         static bool ValidateUniqueEndpointUris(OpenIddictClientOptions options)
         {
             var uris = options.RedirectionEndpointUris.Distinct()
+                .Concat(options.BackchannelLogoutEndpointUris.Distinct())
                 .Concat(options.PostLogoutRedirectionEndpointUris.Distinct())
                 .ToList();
 

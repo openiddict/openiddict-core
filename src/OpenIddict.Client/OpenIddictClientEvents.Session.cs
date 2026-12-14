@@ -196,4 +196,124 @@ public static partial class OpenIddictClientEvents
             set => Transaction.Response = value;
         }
     }
+
+    /// <summary>
+    /// Represents an event called for each request to the backchannel logout endpoint to give the
+    /// user code a chance to manually extract the redirection request from the ambient HTTP context.
+    /// </summary>
+    public sealed class ExtractBackchannelLogoutRequestContext : BaseValidatingContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="ExtractBackchannelLogoutRequestContext"/> class.
+        /// </summary>
+        public ExtractBackchannelLogoutRequestContext(OpenIddictClientTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request or <see langword="null"/> if it was extracted yet.
+        /// </summary>
+        public OpenIddictRequest? Request
+        {
+            get => Transaction.Request;
+            set => Transaction.Request = value;
+        }
+    }
+
+    /// <summary>
+    /// Represents an event called for each request to the backchannel logout endpoint
+    /// to determine if the request is valid and should continue to be processed.
+    /// </summary>
+    public sealed class ValidateBackchannelLogoutRequestContext : BaseValidatingContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="ValidateBackchannelLogoutRequestContext"/> class.
+        /// </summary>
+        public ValidateBackchannelLogoutRequestContext(OpenIddictClientTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the security principal extracted from the backchannel logout token.
+        /// </summary>
+        public ClaimsPrincipal? Principal { get; set; }
+    }
+
+    /// <summary>
+    /// Represents an event called for each validated redirection request
+    /// to allow the user code to decide how the request should be handled.
+    /// </summary>
+    public sealed class HandleBackchannelLogoutRequestContext : BaseValidatingTicketContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="HandleBackchannelLogoutRequestContext"/> class.
+        /// </summary>
+        public HandleBackchannelLogoutRequestContext(OpenIddictClientTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets whether the application has completed the logout operation.
+        /// </summary>
+        public bool IsLogoutHandled { get; set; }
+
+        /// <summary>
+        /// Gets the additional parameters returned to the client application.
+        /// </summary>
+        public Dictionary<string, OpenIddictParameter> Parameters { get; private set; }
+            = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Represents an event called before the redirection response is returned to the caller.
+    /// </summary>
+    public sealed class ApplyBackchannelLogoutResponseContext : BaseRequestContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="ApplyBackchannelLogoutResponseContext"/> class.
+        /// </summary>
+        public ApplyBackchannelLogoutResponseContext(OpenIddictClientTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request, or <see langword="null"/> if it couldn't be extracted.
+        /// </summary>
+        public OpenIddictRequest? Request
+        {
+            get => Transaction.Request;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the response.
+        /// </summary>
+        public OpenIddictResponse Response
+        {
+            get => Transaction.Response!;
+            set => Transaction.Response = value;
+        }
+    }
 }

@@ -128,6 +128,17 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
         TState state, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Retrieves the backchannel logout URI associated with an application.
+    /// </summary>
+    /// <param name="application">The application.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
+    /// whose result returns the backchannel logout URI associated with the application.
+    /// </returns>
+    ValueTask<string?> GetBackchannelLogoutUriAsync(TApplication application, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Retrieves the client identifier associated with an application.
     /// </summary>
     /// <param name="application">The application.</param>
@@ -329,6 +340,15 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
     ValueTask SetApplicationTypeAsync(TApplication application, string? type, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets the backchannel logout URI associated with an application.
+    /// </summary>
+    /// <param name="application">The application.</param>
+    /// <param name="uri">The backchannel logout URI associated with the application.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
+    /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
+    ValueTask SetBackchannelLogoutUriAsync(TApplication application, string? uri, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the client identifier associated with an application.

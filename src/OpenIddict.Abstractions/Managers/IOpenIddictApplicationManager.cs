@@ -195,6 +195,17 @@ public interface IOpenIddictApplicationManager
         TState state, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Retrieves the backchannel logout URI associated with an application.
+    /// </summary>
+    /// <param name="application">The application.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
+    /// whose result returns the backchannel logout URI associated with the application.
+    /// </returns>
+    ValueTask<string?> GetBackchannelLogoutUriAsync(object application, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Retrieves the client identifier associated with an application.
     /// </summary>
     /// <param name="application">The application.</param>

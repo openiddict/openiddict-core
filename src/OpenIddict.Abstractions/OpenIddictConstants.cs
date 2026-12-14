@@ -80,6 +80,7 @@ public static class OpenIddictConstants
         public const string Country = "country";
         public const string Email = "email";
         public const string EmailVerified = "email_verified";
+        public const string Events = "events";
         public const string ExpiresAt = "exp";
         public const string FamilyName = "family_name";
         public const string Formatted = "formatted";
@@ -266,6 +267,7 @@ public static class OpenIddictConstants
     {
         public const string AccessToken = "at+jwt";
         public const string AuthorizationGrant = "authorization-grant+jwt";
+        public const string BackchannelLogoutToken = "logout+jwt";
         public const string ClientAuthentication = "client-authentication+jwt";
         public const string GenericJsonWebToken = "JWT";
 
@@ -290,6 +292,8 @@ public static class OpenIddictConstants
         public const string AcrValuesSupported = "acr_values_supported";
         public const string AuthorizationEndpoint = "authorization_endpoint";
         public const string AuthorizationResponseIssParameterSupported = "authorization_response_iss_parameter_supported";
+        public const string BackchannelLogoutSupported = "backchannel_logout_supported";
+        public const string BackchannelLogoutSessionSupported = "backchannel_logout_session_supported";
         public const string ClaimsLocalesSupported = "claims_locales_supported";
         public const string ClaimsParameterSupported = "claims_parameter_supported";
         public const string ClaimsSupported = "claims_supported";
@@ -387,6 +391,7 @@ public static class OpenIddictConstants
         public const string Iss = "iss";
         public const string IssuedTokenType = "issued_token_type";
         public const string LoginHint = "login_hint";
+        public const string LogoutToken = "logout_token";
         public const string Keys = "keys";
         public const string MaxAge = "max_age";
         public const string Nonce = "nonce";
@@ -645,6 +650,7 @@ public static class OpenIddictConstants
         public static class Private
         {
             public const string AuthorizationCode = "urn:openiddict:params:oauth:token-type:authorization_code";
+            public const string BackchannelLogoutToken = "urn:openiddict:params:oauth:token-type:backchannel_logout_token";
             public const string ClientAssertion = "urn:openiddict:params:oauth:token-type:client_assertion";
             public const string DeviceCode = "urn:openiddict:params:oauth:token-type:device_code";
             public const string RequestToken = "urn:openiddict:params:oauth:token-type:request_token";

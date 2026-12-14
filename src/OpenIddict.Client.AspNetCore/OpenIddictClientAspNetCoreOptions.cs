@@ -36,6 +36,14 @@ public sealed class OpenIddictClientAspNetCoreOptions
     public bool DisableTransportSecurityRequirement { get; set; }
 
     /// <summary>
+    /// Gets or sets a boolean indicating whether the pass-through mode is enabled for the backchannel logout endpoint.
+    /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
+    /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
+    /// can be handled at a later stage (in a custom middleware or in a MVC controller, for instance).
+    /// </summary>
+    public bool EnableBackchannelLogoutEndpointPassthrough { get; set; }
+
+    /// <summary>
     /// Gets or sets a boolean indicating whether the pass-through mode is enabled for the post-logout redirection endpoint.
     /// When the pass-through mode is used, OpenID Connect requests are initially handled by OpenIddict.
     /// Once validated, the rest of the request processing pipeline is invoked, so that OpenID Connect requests
@@ -68,6 +76,11 @@ public sealed class OpenIddictClientAspNetCoreOptions
     /// interactive endpoints (e.g authorization or logout) can be handled by ASP.NET Core.
     /// </summary>
     public bool EnableStatusCodePagesIntegration { get; set; }
+
+    /// <summary>
+    /// Gets or sets a boolean whether JSON response indentation should be suppressed or not.
+    /// </summary>
+    public bool SuppressJsonResponseIndentation { get; set; }
 
     /// <summary>
     /// Gets or sets the cookie builder used to create the cookies that are used to

@@ -326,8 +326,8 @@ public class OpenIddictValidationService
     /// Sends the introspection request and retrieves the corresponding response.
     /// </summary>
     /// <param name="configuration">The server configuration.</param>
-    /// <param name="request">The token request.</param>
-    /// <param name="uri">The uri of the remote token endpoint.</param>
+    /// <param name="request">The introspection request.</param>
+    /// <param name="uri">The uri of the remote introspection endpoint.</param>
     /// <param name="method">The client authentication method, if applicable.</param>
     /// <param name="certificate">The client certificate, if applicable.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>

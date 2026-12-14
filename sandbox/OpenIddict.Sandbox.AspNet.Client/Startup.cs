@@ -56,6 +56,7 @@ public class Startup
                 options.UseOwin()
                        .EnableRedirectionEndpointPassthrough()
                        .EnablePostLogoutRedirectionEndpointPassthrough()
+                       .EnableBackchannelLogoutEndpointPassthrough()
                        .SetCookieManager(new SystemWebCookieManager());
 
                 // Register the System.Net.Http integration and use the identity of the current
@@ -76,7 +77,8 @@ public class Startup
                     Scopes = { Scopes.Email, Scopes.Profile, Scopes.OfflineAccess, "demo_api" },
 
                     RedirectUri = new Uri("callback/login/local", UriKind.Relative),
-                    PostLogoutRedirectUri = new Uri("callback/logout/local", UriKind.Relative)
+                    PostLogoutRedirectUri = new Uri("callback/logout/local", UriKind.Relative),
+                    BackchannelLogoutUri = new Uri("callback/backchannel-logout/local", UriKind.Relative)
                 });
 
                 // Register the Web providers integrations.

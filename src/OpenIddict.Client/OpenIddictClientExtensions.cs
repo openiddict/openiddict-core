@@ -37,6 +37,9 @@ public static class OpenIddictClientExtensions
         builder.Services.TryAddSingleton<RequireBackchannelIdentityTokenNonceValidationEnabled>();
         builder.Services.TryAddSingleton<RequireBackchannelIdentityTokenValidated>();
         builder.Services.TryAddSingleton<RequireBackchannelIdentityTokenPrincipal>();
+        builder.Services.TryAddSingleton<RequireBackchannelLogoutRequest>();
+        builder.Services.TryAddSingleton<RequireBackchannelLogoutTokenPrincipal>();
+        builder.Services.TryAddSingleton<RequireBackchannelLogoutTokenValidated>();
         builder.Services.TryAddSingleton<RequireChallengeClientAssertionGenerated>();
         builder.Services.TryAddSingleton<RequireClientAssertionGenerated>();
         builder.Services.TryAddSingleton<RequireDeviceAuthorizationGrantType>();

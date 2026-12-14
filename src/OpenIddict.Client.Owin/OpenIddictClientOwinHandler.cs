@@ -221,6 +221,17 @@ public sealed class OpenIddictClientOwinHandler : AuthenticationHandler<Authenti
                 properties.Dictionary[Tokens.BackchannelIdentityToken] = context.BackchannelIdentityToken;
             }
 
+            if (!string.IsNullOrEmpty(context.BackchannelLogoutToken))
+            {
+                properties.Dictionary[Tokens.BackchannelLogoutToken] = context.BackchannelLogoutToken;
+            }
+
+            if (context.BackchannelLogoutTokenExpirationDate is not null)
+            {
+                properties.Dictionary[Tokens.BackchannelLogoutTokenExpirationDate] =
+                    context.BackchannelLogoutTokenExpirationDate.Value.ToString("o", CultureInfo.InvariantCulture);
+            }
+
             if (!string.IsNullOrEmpty(context.FrontchannelAccessToken))
             {
                 properties.Dictionary[Tokens.FrontchannelAccessToken] = context.FrontchannelAccessToken;
@@ -307,7 +318,8 @@ public sealed class OpenIddictClientOwinHandler : AuthenticationHandler<Authenti
             var context = new ProcessChallengeContext(transaction)
             {
                 Principal = new ClaimsPrincipal(new ClaimsIdentity()),
-                Request = new OpenIddictRequest()
+                Request = new OpenIddictRequest(),
+                Response = new OpenIddictResponse()
             };
 
             await dispatcher.DispatchAsync(context);

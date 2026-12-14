@@ -462,6 +462,15 @@ public static partial class OpenIddictClientEvents
 
         /// <summary>
         /// Gets or sets a boolean indicating whether a backchannel
+        /// logout token should be extracted from the current context.
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool ExtractBackchannelLogoutToken { get; set; }
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether a backchannel
         /// identity token should be extracted from the current context.
         /// </summary>
         /// <remarks>
@@ -540,6 +549,15 @@ public static partial class OpenIddictClientEvents
         /// Note: overriding the value of this property is generally not recommended.
         /// </remarks>
         public bool RequireBackchannelAccessToken { get; set; }
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether a backchannel logout
+        /// token must be resolved for the authentication to be considered valid.
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool RequireBackchannelLogoutToken { get; set; }
 
         /// <summary>
         /// Gets or sets a boolean indicating whether a backchannel identity
@@ -632,6 +650,15 @@ public static partial class OpenIddictClientEvents
         public bool ValidateBackchannelIdentityToken { get; set; }
 
         /// <summary>
+        /// Gets or sets a boolean indicating whether the backchannel logout
+        /// token extracted from the current context should be validated.
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool ValidateBackchannelLogoutToken { get; set; }
+
+        /// <summary>
         /// Gets or sets a boolean indicating whether the frontchannel access
         /// token extracted from the current context should be validated.
         /// </summary>
@@ -702,6 +729,15 @@ public static partial class OpenIddictClientEvents
         /// Note: overriding the value of this property is generally not recommended.
         /// </remarks>
         public bool RejectBackchannelAccessToken { get; set; }
+
+        /// <summary>
+        /// Gets or sets a boolean indicating whether an invalid backchannel logout token
+        /// will cause the authentication demand to be rejected or will be ignored.
+        /// </summary>
+        /// <remarks>
+        /// Note: overriding the value of this property is generally not recommended.
+        /// </remarks>
+        public bool RejectBackchannelLogoutToken { get; set; }
 
         /// <summary>
         /// Gets or sets a boolean indicating whether an invalid backchannel identity token
@@ -797,6 +833,16 @@ public static partial class OpenIddictClientEvents
         public string? BackchannelIdentityToken { get; set; }
 
         /// <summary>
+        /// Gets or sets the backchannel logout token to validate, if applicable.
+        /// </summary>
+        public string? BackchannelLogoutToken { get; set; }
+
+        /// <summary>
+        /// Gets or sets the expiration date of the backchannel logout token, if applicable.
+        /// </summary>
+        public DateTimeOffset? BackchannelLogoutTokenExpirationDate { get; set; }
+
+        /// <summary>
         /// Gets or sets the device code to validate, if applicable.
         /// </summary>
         public string? DeviceCode { get; set; }
@@ -885,6 +931,11 @@ public static partial class OpenIddictClientEvents
         /// Gets or sets the principal extracted from the backchannel identity token, if applicable.
         /// </summary>
         public ClaimsPrincipal? BackchannelIdentityTokenPrincipal { get; set; }
+
+        /// <summary>
+        /// Gets or sets the principal extracted from the backchannel logout token, if applicable.
+        /// </summary>
+        public ClaimsPrincipal? BackchannelLogoutTokenPrincipal { get; set; }
 
         /// <summary>
         /// Gets or sets the principal extracted from the frontchannel access token, if applicable.

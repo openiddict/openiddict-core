@@ -114,25 +114,31 @@ public static partial class OpenIddictValidationHandlers
                 parameters.IssuerSigningKeys =
                     parameters.IssuerSigningKeys?.Concat(context.Configuration.SigningKeys) ?? context.Configuration.SigningKeys;
 
-                parameters.ValidTypes = context.ValidTokenTypes.Count switch
+                // If no specific token type is expected, accept all token types at this stage.
+                // Additional filtering can be made based on the resolved/actual token type.
+                if (context.ValidTokenTypes.Count is 0)
                 {
-                    // If no specific token type is expected, accept all token types at this stage.
-                    // Additional filtering can be made based on the resolved/actual token type.
-                    0 => null,
+                    parameters.ValidTypes = null;
+                }
 
-                    // Otherwise, map the token types to their JWT public or internal representation.
-                    _ => context.ValidTokenTypes.SelectMany<string, string>(type => type switch
+                // Otherwise, map the token types to their JWT public or internal representation.
+                else
+                {
+                    List<string> types = [];
+
+                    // For access tokens, both "at+jwt" and "application/at+jwt" are valid.
+                    if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.AccessToken))
                     {
-                        // For access tokens, both "at+jwt" and "application/at+jwt" are valid.
-                        TokenTypeIdentifiers.AccessToken =>
-                        [
-                            JsonWebTokenTypes.AccessToken,
-                            JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken
-                        ],
+                        types.Add(JsonWebTokenTypes.AccessToken);
+                        types.Add(JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken);
+                    }
 
-                        string value => [value]
-                    })
-                };
+                    // Preserve custom token types without adding the internal identifiers mapped above.
+                    types.AddRange(context.ValidTokenTypes.Where(static type =>
+                        !string.Equals(type, TokenTypeIdentifiers.AccessToken, StringComparison.OrdinalIgnoreCase)));
+
+                    parameters.ValidTypes = types;
+                }
 
                 context.SecurityTokenHandler = context.Options.JsonWebTokenHandler;
                 context.TokenValidationParameters = parameters;
@@ -358,11 +364,13 @@ public static partial class OpenIddictValidationHandlers
                 {
                     null or { Length: 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0025)),
 
-                    // Both at+jwt and application/at+jwt are supported for access tokens.
-                    JsonWebTokenTypes.AccessToken or JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken
+                    // Both "at+jwt" and "application/at+jwt" are supported for access tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.AccessToken, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(type, JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken, StringComparison.OrdinalIgnoreCase)
                         => TokenTypeIdentifiers.AccessToken,
 
-                    string value => value
+                    string type => type
                 });
 
                 // Attach the token validation to the validation context so that it can be used by
@@ -440,11 +448,14 @@ public static partial class OpenIddictValidationHandlers
                     return ValueTask.CompletedTask;
                 }
 
-                // Always resolve the authorization/session/token identifiers from the claims
-                // in case no token entry is available to restore them from the database.
-                context.AuthorizationId = context.Principal.GetAuthorizationId();
-                context.SessionId = context.Principal.GetSessionId();
-                context.TokenId = context.Principal.GetTokenId();
+                if (context.Principal.HasTokenType(TokenTypeIdentifiers.AccessToken))
+                {
+                    // Always resolve the authorization/session/token identifiers from the claims
+                    // in case no token entry is available to restore them from the database.
+                    context.AuthorizationId = context.Principal.GetAuthorizationId();
+                    context.SessionId = context.Principal.GetSessionId();
+                    context.TokenId = context.Principal.GetTokenId();
+                }
 
                 // To reduce the size of tokens, some of the private claims used by OpenIddict
                 // are mapped to their standard equivalent before being removed from the token.

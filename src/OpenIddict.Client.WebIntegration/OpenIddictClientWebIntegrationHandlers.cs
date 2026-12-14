@@ -1746,6 +1746,11 @@ public static partial class OpenIddictClientWebIntegrationHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             // If no explicit shop name was attached to the challenge properties, use the
             // shop name set in the provider settings, if set. Otherwise, throw an exception.
             if (context.Registration.ProviderType is ProviderTypes.Shopify)
@@ -1805,6 +1810,11 @@ public static partial class OpenIddictClientWebIntegrationHandlers
         public ValueTask HandleAsync(ProcessChallengeContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            if (context.EndpointType is OpenIddictClientEndpointType.BackchannelLogout)
+            {
+                return ValueTask.CompletedTask;
+            }
 
             context.AuthorizationEndpoint = context.Registration.ProviderType switch
             {

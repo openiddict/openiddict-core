@@ -124,6 +124,31 @@ internal static class OpenIddictHelpers
     }
 
     /// <summary>
+    /// Determines whether two absolute URIs identify the same endpoint, ignoring their query and fragment.
+    /// Paths are compared case-insensitively and may differ by a single trailing slash.
+    /// </summary>
+    /// <param name="left">The first URI.</param>
+    /// <param name="right">The second URI.</param>
+    /// <param name="ignorePort">Whether to ignore the port when comparing the URIs.</param>
+    /// <returns><see langword="true"/> if the URIs match, <see langword="false"/> otherwise.</returns>
+    public static bool IsEquivalentTo(Uri left, Uri right, bool ignorePort = false)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+
+        return string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase) &&
+            (ignorePort || left.Port == right.Port) &&
+            (string.Equals(left.AbsolutePath, right.AbsolutePath, StringComparison.OrdinalIgnoreCase) ||
+             (left.AbsolutePath.Length == right.AbsolutePath.Length + 1 &&
+              left.AbsolutePath.StartsWith(right.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
+              left.AbsolutePath[^1] is '/') ||
+             (right.AbsolutePath.Length == left.AbsolutePath.Length + 1 &&
+              right.AbsolutePath.StartsWith(left.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
+              right.AbsolutePath[^1] is '/'));
+    }
+
+    /// <summary>
     /// Determines whether the <paramref name="left"/> URI is a base of the <paramref name="right"/> URI.
     /// </summary>
     /// <param name="left">The left part.</param>

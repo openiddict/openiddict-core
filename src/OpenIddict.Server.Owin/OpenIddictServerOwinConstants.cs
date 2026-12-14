@@ -27,6 +27,7 @@ public static class OpenIddictServerOwinConstants
         public const string Error = ".error";
         public const string ErrorDescription = ".error_description";
         public const string ErrorUri = ".error_uri";
+        public const string LoginId = ".login_id";
         public const string Scope = ".scope";
     }
 

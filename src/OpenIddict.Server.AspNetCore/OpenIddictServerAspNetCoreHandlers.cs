@@ -377,6 +377,8 @@ public static partial class OpenIddictServerAspNetCoreHandlers
             var properties = context.Transaction.GetProperty<AuthenticationProperties>(typeof(AuthenticationProperties).FullName!);
             if (properties is { Items.Count: > 0 })
             {
+                context.LoginId = properties.GetString(OpenIddictServerAspNetCoreConstants.Properties.LoginId);
+
                 foreach (var property in properties.Items)
                 {
                     context.Properties[property.Key] = property.Value;
@@ -1402,6 +1404,15 @@ public static partial class OpenIddictServerAspNetCoreHandlers
         public ValueTask HandleAsync(TContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var response = context.Transaction.GetHttpRequest()?.HttpContext.Response
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            response.StatusCode = 204;
+            response.ContentLength = null;
+            response.ContentType = null;
 
             context.Logger.LogInformation(6145, SR.GetResourceString(SR.ID6145));
             context.HandleRequest();

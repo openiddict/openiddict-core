@@ -144,12 +144,18 @@ public class OpenIddictClientConfigurationTests
             PostLogoutRedirectUri = new Uri("https://www.contoso.com/logout-callback")
         });
 
+        options.Registrations.Add(new OpenIddictClientRegistration
+        {
+            BackchannelLogoutUri = new Uri("https://www.contoso.com/backchannel-logout")
+        });
+
         // Act
         configuration.PostConfigure(name: null, options);
 
         // Assert
         Assert.Contains(new Uri("https://www.contoso.com/callback"), options.RedirectionEndpointUris);
         Assert.Contains(new Uri("https://www.contoso.com/logout-callback"), options.PostLogoutRedirectionEndpointUris);
+        Assert.Contains(new Uri("https://www.contoso.com/backchannel-logout"), options.BackchannelLogoutEndpointUris);
     }
 
     [Fact]
@@ -176,27 +182,6 @@ public class OpenIddictClientConfigurationTests
 
         // Assert
         Assert.Contains(SR.GetResourceString(SR.ID0075), result.Failures!, StringComparer.Ordinal);
-    }
-
-    [Fact]
-    public void Validate_ReturnsAnErrorWhenRegistrationIdentifierContainsSeparator()
-    {
-        // Arrange
-        var configuration = new OpenIddictClientConfiguration(new ServiceCollection().BuildServiceProvider());
-        var options = CreateBaseOptions();
-
-        options.Registrations.Add(new OpenIddictClientRegistration
-        {
-            RegistrationId = "invalid\u001eidentifier",
-            Issuer = new Uri("https://www.contoso.com/"),
-            ConfigurationManager = new StaticConfigurationManager<OpenIddictConfiguration>(new OpenIddictConfiguration())
-        });
-
-        // Act
-        var result = configuration.Validate(name: null, options);
-
-        // Assert
-        Assert.Contains(SR.GetResourceString(SR.ID0455), result.Failures!, StringComparer.Ordinal);
     }
 
     [Fact]

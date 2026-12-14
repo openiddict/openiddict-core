@@ -401,14 +401,21 @@ public class AuthorizationController : Controller
     public ActionResult EndSessionPost()
     {
         var context = HttpContext.GetOwinContext();
-        context.Authentication.SignOut(DefaultAuthenticationTypes.ApplicationCookie);
 
+        var properties = new AuthenticationProperties
+        {
+            RedirectUri = "/"
+        };
+
+        if (context.Authentication.User?.GetClaim("login_id") is string identifier)
+        {
+            properties.Dictionary[OpenIddictServerOwinConstants.Properties.LoginId] = identifier;
+        }
+
+        context.Authentication.SignOut(DefaultAuthenticationTypes.ApplicationCookie);
         context.Authentication.SignOut(
             authenticationTypes: OpenIddictServerOwinDefaults.AuthenticationType,
-            properties: new AuthenticationProperties
-            {
-                RedirectUri = "/"
-            });
+            properties: properties);
 
         return new EmptyResult();
     }

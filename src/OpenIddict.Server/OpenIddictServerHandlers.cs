@@ -122,7 +122,18 @@ public static partial class OpenIddictServerHandlers
          * Sign-out processing:
          */
         ValidateSignOutDemand.Descriptor,
-        RedeemLogoutTokenEntry.Descriptor,
+        RedeemLogoutRequestTokenEntry.Descriptor,
+
+        EvaluateBackchannelLogoutRequests.Descriptor,
+        ResolveBackchannelLogoutSessions.Descriptor,
+        ResolveBackchannelLogoutEndpoints.Descriptor,
+        EvaluateGeneratedLogoutTokens.Descriptor,
+
+        PrepareBackchannelLogoutTokenPrincipals.Descriptor,
+        GenerateBackchannelLogoutTokens.Descriptor,
+        AttachBackchannelLogoutRequestsParameters.Descriptor,
+        SendBackchannelLogoutRequests.Descriptor,
+
         AttachCustomSignOutParameters.Descriptor,
 
         /*
@@ -196,7 +207,7 @@ public static partial class OpenIddictServerHandlers
                     var candidate = candidates[index];
                     if (candidate.IsAbsoluteUri)
                     {
-                        if (Equals(candidate, context.RequestUri))
+                        if (OpenIddictHelpers.IsEquivalentTo(candidate, context.RequestUri))
                         {
                             return true;
                         }
@@ -206,7 +217,8 @@ public static partial class OpenIddictServerHandlers
                     {
                         var uri = OpenIddictHelpers.CreateAbsoluteUri(context.BaseUri, candidate);
                         if (!OpenIddictHelpers.IsImplicitFileUri(uri) &&
-                             OpenIddictHelpers.IsBaseOf(context.BaseUri, uri) && Equals(uri, context.RequestUri))
+                             OpenIddictHelpers.IsBaseOf(context.BaseUri, uri) &&
+                             OpenIddictHelpers.IsEquivalentTo(uri, context.RequestUri))
                         {
                             return true;
                         }
@@ -216,21 +228,6 @@ public static partial class OpenIddictServerHandlers
                 return false;
             }
 
-            static bool Equals(Uri left, Uri right) =>
-                string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase) &&
-                left.Port == right.Port &&
-                // Note: paths are considered equivalent even if the casing isn't identical or if one of the two
-                // paths only differs by a trailing slash, which matches the classical behavior seen on ASP.NET,
-                // Microsoft.Owin/Katana and ASP.NET Core. Developers who prefer a different behavior can remove
-                // this handler and replace it by a custom version implementing a more strict comparison logic.
-                (string.Equals(left.AbsolutePath, right.AbsolutePath, StringComparison.OrdinalIgnoreCase) ||
-                 (left.AbsolutePath.Length == right.AbsolutePath.Length + 1 &&
-                  left.AbsolutePath.StartsWith(right.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  left.AbsolutePath[^1] is '/') ||
-                 (right.AbsolutePath.Length == left.AbsolutePath.Length + 1 &&
-                  right.AbsolutePath.StartsWith(left.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
-                  right.AbsolutePath[^1] is '/'));
         }
     }
 
@@ -4588,7 +4585,10 @@ public static partial class OpenIddictServerHandlers
             });
 
             // If available, use the internal session identifier for the standard "sid" claim.
-            principal.SetClaim(Claims.SessionId, context.Principal.GetClaim(Claims.Private.SessionId));
+            if (context.Principal.GetClaim(Claims.Private.SessionId) is { Length: > 0 } identifier)
+            {
+                principal.SetClaim(Claims.SessionId, identifier);
+            }
 
             context.IdentityTokenPrincipal = principal;
         }
@@ -5734,7 +5734,7 @@ public static partial class OpenIddictServerHandlers
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            if (context.EndpointType is not OpenIddictServerEndpointType.EndSession)
+            if (context.EndpointType is not (OpenIddictServerEndpointType.EndSession or OpenIddictServerEndpointType.Unknown))
             {
                 throw new InvalidOperationException(SR.GetResourceString(SR.ID0024));
             }
@@ -5747,7 +5747,7 @@ public static partial class OpenIddictServerHandlers
     /// Contains the logic responsible for redeeming the token entry corresponding to the received token.
     /// Note: this handler is not used when the degraded mode is enabled.
     /// </summary>
-    public sealed class RedeemLogoutTokenEntry : IOpenIddictServerHandler<ProcessSignOutContext>
+    public sealed class RedeemLogoutRequestTokenEntry : IOpenIddictServerHandler<ProcessSignOutContext>
     {
         /// <summary>
         /// Gets the default descriptor definition assigned to this handler.
@@ -5757,7 +5757,7 @@ public static partial class OpenIddictServerHandlers
                 .AddFilter<RequireEndSessionRequest>()
                 .AddFilter<RequireDegradedModeDisabled>()
                 .AddFilter<RequireTokenStorageEnabled>()
-                .UseSingletonHandler<RedeemLogoutTokenEntry>()
+                .UseSingletonHandler<RedeemLogoutRequestTokenEntry>()
                 // Note: this handler is deliberately executed early in the pipeline to ensure
                 // that the token database entry is always marked as redeemed even if the sign-out
                 // demand is rejected later in the pipeline (e.g because an error was returned).
@@ -5806,6 +5806,436 @@ public static partial class OpenIddictServerHandlers
                     uri: SR.FormatID8000(SR.ID2013));
 
                 return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for determining whether backchannel logout requests should be sent.
+    /// </summary>
+    public sealed class EvaluateBackchannelLogoutRequests : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .UseSingletonHandler<EvaluateBackchannelLogoutRequests>()
+                .SetOrder(RedeemLogoutRequestTokenEntry.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            context.SendBackchannelLogoutRequests = context.EndpointType switch
+            {
+                // Generate and include backchannel logout tokens if a session identifier
+                // can be resolved from the specified authentication principal.
+                OpenIddictServerEndpointType.EndSession or OpenIddictServerEndpointType.Unknown
+                    when !string.IsNullOrEmpty(context.LoginId) => true,
+
+                _ => false
+            };
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for resolving the existing backchannel logout sessions matching the specified login identifier.
+    /// </summary>
+    public sealed class ResolveBackchannelLogoutSessions : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .AddFilter<RequireBackchannelLogoutRequests>()
+                .UseSingletonHandler<ResolveBackchannelLogoutSessions>()
+                .SetOrder(EvaluateBackchannelLogoutRequests.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            var applicationManager = context.ServiceProvider.GetService<IOpenIddictApplicationManager>()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
+
+            var sessionManager = context.ServiceProvider.GetService<IOpenIddictSessionManager>()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
+
+            // Find all the sessions associated with the specified login identifier
+            // and resolve the backchannel logout details for each of them.
+            await foreach (var session in sessionManager.FindByLoginIdAsync(context.LoginId!, context.CancellationToken))
+            {
+                var sessionId = await sessionManager.GetIdAsync(session, context.CancellationToken);
+                if (string.IsNullOrEmpty(sessionId))
+                {
+                    context.Logger.LogInformation(6311, SR.GetResourceString(SR.ID6311));
+                    continue;
+                }
+
+                var applicationId = await sessionManager.GetApplicationIdAsync(session, context.CancellationToken);
+                if (string.IsNullOrEmpty(applicationId))
+                {
+                    context.Logger.LogInformation(6312, SR.GetResourceString(SR.ID6312), sessionId);
+                    continue;
+                }
+
+                var application = await applicationManager.FindByIdAsync(applicationId, context.CancellationToken);
+                if (application is null)
+                {
+                    context.Logger.LogInformation(6313, SR.GetResourceString(SR.ID6313), sessionId, applicationId);
+                    continue;
+                }
+
+                var audience = await applicationManager.GetClientIdAsync(application, context.CancellationToken);
+                if (string.IsNullOrEmpty(audience))
+                {
+                    context.Logger.LogInformation(6314, SR.GetResourceString(SR.ID6314), sessionId, applicationId);
+                    continue;
+                }
+
+                var subject = await sessionManager.GetSubjectAsync(session, context.CancellationToken);
+                if (string.IsNullOrEmpty(subject))
+                {
+                    context.Logger.LogInformation(6315, SR.GetResourceString(SR.ID6315), sessionId, audience);
+                    continue;
+                }
+
+                var uri = await applicationManager.GetBackchannelLogoutUriAsync(application, context.CancellationToken);
+                if (string.IsNullOrEmpty(uri))
+                {
+                    context.Logger.LogInformation(6316, SR.GetResourceString(SR.ID6316), sessionId, audience);
+                    continue;
+                }
+
+                if (!Uri.TryCreate(uri, UriKind.Absolute, out var value) || OpenIddictHelpers.IsImplicitFileUri(value))
+                {
+                    throw new InvalidOperationException(SR.FormatID0534(audience));
+                }
+
+                context.BackchannelLogoutSessions.Add((sessionId, subject, audience, value));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for resolving the URI of the backchannel logout endpoints.
+    /// </summary>
+    public sealed class ResolveBackchannelLogoutEndpoints : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .AddFilter<RequireBackchannelLogoutRequests>()
+                .UseSingletonHandler<ResolveBackchannelLogoutEndpoints>()
+                .SetOrder(ResolveBackchannelLogoutSessions.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            foreach (var session in context.BackchannelLogoutSessions)
+            {
+                context.BackchannelLogoutEndpoints[session.SessionId] = session.BackchannelLogoutUri;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for selecting the token types that
+    /// should be generated and optionally returned in the response.
+    /// </summary>
+    public sealed class EvaluateGeneratedLogoutTokens : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .UseSingletonHandler<EvaluateGeneratedLogoutTokens>()
+                .SetOrder(ResolveBackchannelLogoutEndpoints.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            (context.GenerateBackchannelLogoutTokens,
+             context.IncludeBackchannelLogoutTokens) = context.SendBackchannelLogoutRequests switch
+            {
+                // Always generate and include backchannel logout tokens
+                // if at least one backchannel logout request is being sent.
+                true => (true, true),
+
+                _ => (false, false)
+            };
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for preparing and attaching the claims principals
+    /// used to generate the backchannel logout tokens, if applicable.
+    /// </summary>
+    public sealed class PrepareBackchannelLogoutTokenPrincipals : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .AddFilter<RequireBackchannelLogoutTokensGenerated>()
+                .UseSingletonHandler<PrepareBackchannelLogoutTokenPrincipals>()
+                .SetOrder(EvaluateGeneratedLogoutTokens.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            foreach (var session in context.BackchannelLogoutSessions)
+            {
+                // Create a new principal that will be used to store the backchannel logout claims.
+                var principal = new ClaimsPrincipal(new ClaimsIdentity(
+                    authenticationType: TokenValidationParameters.DefaultAuthenticationType,
+                    nameType: Claims.Name,
+                    roleType: Claims.Role));
+
+                principal.SetCreationDate(context.Options.TimeProvider.GetUtcNow());
+
+                var lifetime = context.Options.BackchannelLogoutTokenLifetime;
+                if (lifetime is not null)
+                {
+                    principal.SetExpirationDate(principal.GetCreationDate() + lifetime.Value);
+                }
+
+                // Use the server identity as the token issuer.
+                principal.SetClaim(Claims.Private.Issuer, (context.Options.Issuer ?? context.BaseUri) switch
+                {
+                    { IsAbsoluteUri: true } uri => uri.AbsoluteUri,
+
+                    // Throw an exception if the issuer cannot be retrieved or is not valid.
+                    _ => throw new InvalidOperationException(SR.GetResourceString(SR.ID0496))
+                });
+
+                // Always use the application identifier as the audience of the backchannel logout token.
+                principal.SetAudiences(session.ClientId);
+
+                principal.SetClaim(Claims.Subject, session.Subject)
+                         .SetClaim(Claims.SessionId, session.SessionId);
+
+                // Use a random GUID as the JWT unique identifier.
+                principal.SetClaim(Claims.JwtId, Guid.NewGuid().ToString());
+
+                // Add an "events" claim to indicate that the token is a backchannel logout token.
+                principal.SetClaim(Claims.Events, new JsonObject
+                {
+                    // Note: as recommended by the specification, the value of this claim is an empty JSON object.
+                    ["http://schemas.openid.net/event/backchannel-logout"] = new JsonObject()
+                });
+
+                context.BackchannelLogoutTokenPrincipals[session.SessionId] = principal;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for generating backchannel logout tokens for the current authentication operation.
+    /// </summary>
+    public sealed class GenerateBackchannelLogoutTokens : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        private readonly IOpenIddictServerDispatcher _dispatcher;
+
+        public GenerateBackchannelLogoutTokens(IOpenIddictServerDispatcher dispatcher)
+            => _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .AddFilter<RequireBackchannelLogoutTokensGenerated>()
+                .UseSingletonHandler<GenerateBackchannelLogoutTokens>()
+                .SetOrder(PrepareBackchannelLogoutTokenPrincipals.Descriptor.Order + 1_000)
+                .SetType(OpenIddictServerHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            foreach (var (identifier, principal) in context.BackchannelLogoutTokenPrincipals)
+            {
+                var notification = new GenerateTokenContext(context.Transaction)
+                {
+                    CreateTokenEntry = false,
+                    IsReferenceToken = false,
+                    PersistTokenPayload = false,
+                    Principal = principal,
+                    TokenFormat = TokenFormats.Private.JsonWebToken,
+                    TokenType = TokenTypeIdentifiers.Private.BackchannelLogoutToken
+                };
+
+                await _dispatcher.DispatchAsync(notification);
+
+                if (notification.IsRequestHandled)
+                {
+                    context.HandleRequest();
+                    return;
+                }
+
+                if (notification.IsRequestSkipped)
+                {
+                    context.SkipRequest();
+                    return;
+                }
+
+                if (notification.IsRejected)
+                {
+                    context.Reject(
+                        error: notification.Error ?? Errors.InvalidRequest,
+                        description: notification.ErrorDescription,
+                        uri: notification.ErrorUri);
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(notification.Token))
+                {
+                    context.BackchannelLogoutTokens[identifier] = notification.Token;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for attaching the parameters to the backchannel logout requests, if applicable.
+    /// </summary>
+    public sealed class AttachBackchannelLogoutRequestsParameters : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .AddFilter<RequireBackchannelLogoutRequests>()
+                .UseSingletonHandler<AttachBackchannelLogoutRequestsParameters>()
+                .SetOrder(GenerateBackchannelLogoutTokens.Descriptor.Order + 1_000)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            foreach (var session in context.BackchannelLogoutSessions)
+            {
+                // Attach a new request instance if necessary.
+                if (!context.BackchannelLogoutRequests.TryGetValue(session.SessionId, out var request) || request is null)
+                {
+                    context.BackchannelLogoutRequests[session.SessionId] = request = new();
+                }
+
+                request.LogoutToken = context.BackchannelLogoutTokens.GetValueOrDefault(session.SessionId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for sending the backchannel logout requests, if applicable.
+    /// </summary>
+    public sealed class SendBackchannelLogoutRequests : IOpenIddictServerHandler<ProcessSignOutContext>
+    {
+        private readonly OpenIddictServerService _service;
+
+        public SendBackchannelLogoutRequests(OpenIddictServerService service)
+            => _service = service ?? throw new ArgumentNullException(nameof(service));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+            = OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessSignOutContext>()
+                .UseSingletonHandler<SendBackchannelLogoutRequests>()
+                .SetOrder(AttachBackchannelLogoutRequestsParameters.Descriptor.Order + 1_000)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(ProcessSignOutContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (context.BackchannelLogoutRequests.Count is 0)
+            {
+                return;
+            }
+
+            // Note: as recommended by the specification, backchannel logout requests
+            // are sent in parallel to all the registered backchannel logout endpoints
+            // to reduce the overall latency of the sign-out operation for the end-user.
+            //
+            // See https://openid.net/specs/openid-connect-backchannel-1_0.html#Tracking
+            // for more information.
+
+            List<(string SessionId, string ClientId, OpenIddictRequest Request, Uri Uri)> requests = [];
+
+            foreach (var (identifier, request) in context.BackchannelLogoutRequests)
+            {
+                var clientId = context.BackchannelLogoutSessions.Find(session =>
+                    string.Equals(session.SessionId, identifier, StringComparison.Ordinal)).ClientId ?? identifier;
+
+                // Validate all endpoints before starting any request.
+                if (!context.BackchannelLogoutEndpoints.TryGetValue(identifier, out Uri? uri) ||
+                    uri is not { IsAbsoluteUri: true } || OpenIddictHelpers.IsImplicitFileUri(uri))
+                {
+                    throw new InvalidOperationException(SR.FormatID0534(clientId));
+                }
+
+                requests.Add((identifier, clientId, request, uri));
+            }
+
+            // Log failures and attach successful responses to the context for the other handlers.
+            foreach (var (sessionId, clientId, task) in requests.Select(request => (request.SessionId, request.ClientId,
+                Task.Run(async () => await _service.SendBackchannelLogoutRequestAsync(
+                    request.Request, request.Uri, context.CancellationToken), context.CancellationToken))))
+            {
+                try
+                {
+                    context.BackchannelLogoutResponses[sessionId] = await task;
+                }
+
+                catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+
+                catch (Exception exception) when (!OpenIddictHelpers.IsFatal(exception))
+                {
+                    context.Logger.LogWarning(6310, exception, SR.GetResourceString(SR.ID6310), clientId);
+                }
             }
         }
     }

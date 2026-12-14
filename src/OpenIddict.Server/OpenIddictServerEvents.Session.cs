@@ -203,4 +203,135 @@ public static partial class OpenIddictServerEvents
         /// </summary>
         public string? PostLogoutRedirectUri { get; set; }
     }
+
+    /// <summary>
+    /// Represents an event called for each request to the backchannel logout endpoint
+    /// to give the user code a chance to add parameters to the backchannel logout request.
+    /// </summary>
+    public sealed class PrepareBackchannelLogoutRequestContext : BaseExternalContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="PrepareBackchannelLogoutRequestContext"/> class.
+        /// </summary>
+        public PrepareBackchannelLogoutRequestContext(OpenIddictServerTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the token sent to the backchannel logout endpoint.
+        /// </summary>
+        public string? Token
+        {
+            get => Request.Token;
+            set => Request.Token = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the token type sent to the backchannel logout endpoint.
+        /// </summary>
+        public string? TokenTypeHint
+        {
+            get => Request.TokenTypeHint;
+            set => Request.TokenTypeHint = value;
+        }
+    }
+
+    /// <summary>
+    /// Represents an event called for each request to the backchannel logout endpoint
+    /// to send the backchannel logout request to the remote authorization server.
+    /// </summary>
+    public sealed class ApplyBackchannelLogoutRequestContext : BaseExternalContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="ApplyBackchannelLogoutRequestContext"/> class.
+        /// </summary>
+        public ApplyBackchannelLogoutRequestContext(OpenIddictServerTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+    }
+
+    /// <summary>
+    /// Represents an event called for each backchannel logout response
+    /// to extract the response parameters from the server response.
+    /// </summary>
+    public sealed class ExtractBackchannelLogoutResponseContext : BaseExternalContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="ExtractBackchannelLogoutResponseContext"/> class.
+        /// </summary>
+        public ExtractBackchannelLogoutResponseContext(OpenIddictServerTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the response, or <see langword="null"/> if it wasn't extracted yet.
+        /// </summary>
+        public OpenIddictResponse? Response
+        {
+            get => Transaction.Response;
+            set => Transaction.Response = value;
+        }
+    }
+
+    /// <summary>
+    /// Represents an event called for each backchannel logout response.
+    /// </summary>
+    public sealed class HandleBackchannelLogoutResponseContext : BaseExternalContext
+    {
+        /// <summary>
+        /// Creates a new instance of the <see cref="HandleBackchannelLogoutResponseContext"/> class.
+        /// </summary>
+        public HandleBackchannelLogoutResponseContext(OpenIddictServerTransaction transaction)
+            : base(transaction)
+        {
+        }
+
+        /// <summary>
+        /// Gets or sets the request.
+        /// </summary>
+        public OpenIddictRequest Request
+        {
+            get => Transaction.Request!;
+            set => Transaction.Request = value;
+        }
+
+        /// <summary>
+        /// Gets or sets the response.
+        /// </summary>
+        public OpenIddictResponse Response
+        {
+            get => Transaction.Response!;
+            set => Transaction.Response = value;
+        }
+    }
 }

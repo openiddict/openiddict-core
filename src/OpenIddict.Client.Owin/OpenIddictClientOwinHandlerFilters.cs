@@ -18,6 +18,26 @@ public static class OpenIddictClientOwinHandlerFilters
 {
     /// <summary>
     /// Represents a filter that excludes the associated handlers if the
+    /// pass-through mode was not enabled for the backchannel logout endpoint.
+    /// </summary>
+    public sealed class RequireBackchannelLogoutEndpointPassthroughEnabled : IOpenIddictClientHandlerFilter<BaseContext>
+    {
+        private readonly IOptionsMonitor<OpenIddictClientOwinOptions> _options;
+
+        public RequireBackchannelLogoutEndpointPassthroughEnabled(IOptionsMonitor<OpenIddictClientOwinOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(_options.CurrentValue.EnableBackchannelLogoutEndpointPassthrough);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the
     /// pass-through mode was not enabled for the post-logout redirection endpoint.
     /// </summary>
     public sealed class RequirePostLogoutRedirectionEndpointPassthroughEnabled : IOpenIddictClientHandlerFilter<BaseContext>

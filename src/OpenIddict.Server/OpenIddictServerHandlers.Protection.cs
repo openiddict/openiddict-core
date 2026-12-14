@@ -203,47 +203,74 @@ public static partial class OpenIddictServerHandlers
 
                     parameters.ValidateIssuer = parameters.ValidIssuers is not null;
 
-                    parameters.ValidTypes = context.ValidTokenTypes.Count switch
+                    // If no specific token type is expected, accept all token types at this stage.
+                    // Additional filtering can be made based on the resolved/actual token type.
+                    if (context.ValidTokenTypes.Count is 0)
                     {
-                        // If no specific token type is expected, accept all token types at this stage.
-                        // Additional filtering can be made based on the resolved/actual token type.
-                        0 => null,
+                        parameters.ValidTypes = null;
+                    }
 
-                        // Otherwise, map the token types to their JWT public or internal representation.
-                        _ => context.ValidTokenTypes.SelectMany<string, string>(type => type switch
+                    // Otherwise, map the token types to their JWT public or internal representation.
+                    else
+                    {
+                        List<string> types = [];
+
+                        // For access tokens, both "at+jwt" and "application/at+jwt" are valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.AccessToken))
                         {
-                            // For access tokens, both "at+jwt" and "application/at+jwt" are valid.
-                            TokenTypeIdentifiers.AccessToken =>
-                            [
-                                JsonWebTokenTypes.AccessToken,
-                                JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken
-                            ],
+                            types.Add(JsonWebTokenTypes.AccessToken);
+                            types.Add(JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken);
+                        }
 
-                            // For identity tokens, both "JWT" and "application/jwt" are valid.
-                            TokenTypeIdentifiers.IdentityToken =>
-                            [
-                                JsonWebTokenTypes.GenericJsonWebToken,
-                                JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.GenericJsonWebToken
-                            ],
+                        // For identity tokens, both "jwt" and "application/jwt" are valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.IdentityToken))
+                        {
+                            types.Add(JsonWebTokenTypes.GenericJsonWebToken);
+                            types.Add(JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.GenericJsonWebToken);
+                        }
 
-                            // For authorization codes, only the short "oi_auc+jwt" form is valid.
-                            TokenTypeIdentifiers.Private.AuthorizationCode => [JsonWebTokenTypes.Private.AuthorizationCode],
+                        // For authorization codes, only the short "oi_auc+jwt" form is valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.AuthorizationCode))
+                        {
+                            types.Add(JsonWebTokenTypes.Private.AuthorizationCode);
+                        }
 
-                            // For device codes, only the short "oi_dvc+jwt" form is valid.
-                            TokenTypeIdentifiers.Private.DeviceCode => [JsonWebTokenTypes.Private.DeviceCode],
+                        // For device codes, only the short "oi_dvc+jwt" form is valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.DeviceCode))
+                        {
+                            types.Add(JsonWebTokenTypes.Private.DeviceCode);
+                        }
 
-                            // For refresh tokens, only the short "oi_reft+jwt" form is valid.
-                            TokenTypeIdentifiers.RefreshToken => [JsonWebTokenTypes.Private.RefreshToken],
+                        // For refresh tokens, only the short "oi_reft+jwt" form is valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.RefreshToken))
+                        {
+                            types.Add(JsonWebTokenTypes.Private.RefreshToken);
+                        }
 
-                            // For user codes, only the short "oi_usrc+jwt" form is valid.
-                            TokenTypeIdentifiers.Private.UserCode => [JsonWebTokenTypes.Private.UserCode],
+                        // For user codes, only the short "oi_usrc+jwt" form is valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.UserCode))
+                        {
+                            types.Add(JsonWebTokenTypes.Private.UserCode);
+                        }
 
-                            // For user codes, only the short "oi_pshaurt+jwt" form is valid.
-                            TokenTypeIdentifiers.Private.RequestToken => [JsonWebTokenTypes.Private.RequestToken],
+                        // For request tokens, only the short "oi_reqt+jwt" form is valid.
+                        if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.RequestToken))
+                        {
+                            types.Add(JsonWebTokenTypes.Private.RequestToken);
+                        }
 
-                            _ => [type]
-                        })
-                    };
+                        // Preserve custom token types without adding the internal identifiers mapped above.
+                        types.AddRange(context.ValidTokenTypes.Where(static type =>
+                            !string.Equals(type, TokenTypeIdentifiers.AccessToken, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.IdentityToken, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.Private.AuthorizationCode, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.Private.DeviceCode, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.RefreshToken, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.Private.UserCode, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(type, TokenTypeIdentifiers.Private.RequestToken, StringComparison.OrdinalIgnoreCase)));
+
+                        parameters.ValidTypes = types;
+                    }
 
                     return parameters;
                 }
@@ -537,27 +564,49 @@ public static partial class OpenIddictServerHandlers
                     null or { Length: 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0025)),
 
                     // Both "at+jwt" and "application/at+jwt" are supported for access tokens.
-                    JsonWebTokenTypes.AccessToken or
-                    JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.AccessToken, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(type, JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.AccessToken, StringComparison.OrdinalIgnoreCase)
                         => TokenTypeIdentifiers.AccessToken,
 
-                    // Both "JWT" and "application/jwt" are supported for identity tokens.
-                    JsonWebTokenTypes.GenericJsonWebToken or
-                    JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.GenericJsonWebToken
+                    // Both "jwt" and "application/jwt" are supported for identity tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.GenericJsonWebToken, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(type, JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.GenericJsonWebToken, StringComparison.OrdinalIgnoreCase)
                         => TokenTypeIdentifiers.IdentityToken,
 
                     // Both "client-authentication+jwt" and "application/client-authentication+jwt" for client assertions.
-                    JsonWebTokenTypes.ClientAuthentication or
-                    JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.ClientAuthentication
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.ClientAuthentication, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(type, JsonWebTokenTypes.Prefixes.Application + JsonWebTokenTypes.ClientAuthentication, StringComparison.OrdinalIgnoreCase)
                         => TokenTypeIdentifiers.Private.ClientAssertion,
 
-                    JsonWebTokenTypes.Private.AuthorizationCode => TokenTypeIdentifiers.Private.AuthorizationCode,
-                    JsonWebTokenTypes.Private.DeviceCode        => TokenTypeIdentifiers.Private.DeviceCode,
-                    JsonWebTokenTypes.Private.RefreshToken      => TokenTypeIdentifiers.RefreshToken,
-                    JsonWebTokenTypes.Private.RequestToken      => TokenTypeIdentifiers.Private.RequestToken,
-                    JsonWebTokenTypes.Private.UserCode          => TokenTypeIdentifiers.Private.UserCode,
+                    // Only the short "oi_auc+jwt" form is supported for authorization codes.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.AuthorizationCode, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.AuthorizationCode,
 
-                    string value => value
+                    // Only the short "oi_dvc+jwt" form is supported for device codes.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.DeviceCode, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.DeviceCode,
+
+                    // Only the short "oi_reft+jwt" form is supported for refresh tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.RefreshToken, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.RefreshToken,
+
+                    // Only the short "oi_reqt+jwt" form is supported for request tokens.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.RequestToken, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.RequestToken,
+
+                    // Only the short "oi_usrc+jwt" form is supported for user codes.
+                    string type when
+                        string.Equals(type, JsonWebTokenTypes.Private.UserCode, StringComparison.OrdinalIgnoreCase)
+                        => TokenTypeIdentifiers.Private.UserCode,
+
+                    string type => type
                 });
 
                 // Restore the claim destinations from the special oi_cl_dstn claim (represented as a dictionary/JSON object).
@@ -652,11 +701,14 @@ public static partial class OpenIddictServerHandlers
                     return ValueTask.CompletedTask;
                 }
 
-                // Always resolve the authorization/session/token identifiers from the claims
-                // in case no token entry is available to restore them from the database.
-                context.AuthorizationId = context.Principal.GetAuthorizationId();
-                context.SessionId = context.Principal.GetSessionId();
-                context.TokenId = context.Principal.GetTokenId();
+                if (!context.Principal.HasTokenType(TokenTypeIdentifiers.Private.ClientAssertion))
+                {
+                    // Always resolve the authorization/session/token identifiers from the claims
+                    // in case no token entry is available to restore them from the database.
+                    context.AuthorizationId = context.Principal.GetAuthorizationId();
+                    context.SessionId = context.Principal.GetSessionId();
+                    context.TokenId = context.Principal.GetTokenId();
+                }
 
                 // To reduce the size of tokens, some of the private claims used by OpenIddict
                 // are mapped to their standard equivalent before being removed from the token.
@@ -755,14 +807,9 @@ public static partial class OpenIddictServerHandlers
             {
                 ArgumentNullException.ThrowIfNull(context);
 
-                if (context.Principal is null)
-                {
-                    return;
-                }
-
                 // Note: token entries are never used for client assertions.
-                if (context.ValidTokenTypes.Count is 1 &&
-                    context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.ClientAssertion))
+                if (context.Principal is null ||
+                    context.Principal.GetTokenType() is TokenTypeIdentifiers.Private.ClientAssertion)
                 {
                     return;
                 }
@@ -1504,19 +1551,22 @@ public static partial class OpenIddictServerHandlers
 
                 context.EncryptionCredentials = context.TokenType switch
                 {
+                    // Note: encryption is never used by default for identity and backchannel logout tokens.
+                    TokenTypeIdentifiers.IdentityToken or TokenTypeIdentifiers.Private.BackchannelLogoutToken => null,
+
                     // Note: unlike other tokens, encryption can be disabled for access tokens.
                     TokenTypeIdentifiers.AccessToken when context.Options.DisableAccessTokenEncryption => null,
-                    TokenTypeIdentifiers.IdentityToken                                                 => null,
 
                     _ => context.Options.EncryptionCredentials[0]
                 };
 
                 context.SigningCredentials = context.TokenType switch
                 {
-                    // Note: unlike other tokens, identity tokens can only be signed using an asymmetric key
-                    // as they are meant to be validated by clients using the public keys exposed by the server.
-                    TokenTypeIdentifiers.IdentityToken => context.Options.SigningCredentials.First(static credentials =>
-                        credentials.Key is AsymmetricSecurityKey),
+                    // Note: unlike other tokens, identity and backchannel logout tokens can only
+                    // be signed using an asymmetric key as they are meant to be validated by
+                    // client applications using the public keys exposed by the server.
+                    TokenTypeIdentifiers.IdentityToken or TokenTypeIdentifiers.Private.BackchannelLogoutToken
+                        => context.Options.SigningCredentials.First(static credentials => credentials.Key is AsymmetricSecurityKey),
 
                     _ => context.Options.SigningCredentials[0]
                 };
@@ -1639,7 +1689,9 @@ public static partial class OpenIddictServerHandlers
                     Claims.Private.Issuer       or Claims.Private.TokenType => false,
 
                     Claims.Private.Audience
-                        when context.TokenType is TokenTypeIdentifiers.AccessToken or TokenTypeIdentifiers.IdentityToken => false,
+                        when context.TokenType is TokenTypeIdentifiers.AccessToken   or
+                                                  TokenTypeIdentifiers.IdentityToken or
+                                                  TokenTypeIdentifiers.Private.BackchannelLogoutToken => false,
 
                     Claims.Private.Scope when context.TokenType is TokenTypeIdentifiers.AccessToken => false,
 
@@ -1682,7 +1734,9 @@ public static partial class OpenIddictServerHandlers
 
                 // For access and identity tokens, set the public audience claims
                 // using the private audience claims from the security principal.
-                if (context.TokenType is TokenTypeIdentifiers.AccessToken or TokenTypeIdentifiers.IdentityToken)
+                if (context.TokenType is TokenTypeIdentifiers.AccessToken   or
+                                         TokenTypeIdentifiers.IdentityToken or
+                                         TokenTypeIdentifiers.Private.BackchannelLogoutToken)
                 {
                     var audiences = context.Principal.GetAudiences();
                     if (audiences.Any())
@@ -1754,13 +1808,14 @@ public static partial class OpenIddictServerHandlers
                 {
                     null or { Length: 0 } => throw new InvalidOperationException(SR.GetResourceString(SR.ID0025)),
 
-                    TokenTypeIdentifiers.AccessToken               => JsonWebTokenTypes.AccessToken,
-                    TokenTypeIdentifiers.Private.AuthorizationCode => JsonWebTokenTypes.Private.AuthorizationCode,
-                    TokenTypeIdentifiers.Private.DeviceCode        => JsonWebTokenTypes.Private.DeviceCode,
-                    TokenTypeIdentifiers.IdentityToken             => JsonWebTokenTypes.GenericJsonWebToken,
-                    TokenTypeIdentifiers.RefreshToken              => JsonWebTokenTypes.Private.RefreshToken,
-                    TokenTypeIdentifiers.Private.RequestToken      => JsonWebTokenTypes.Private.RequestToken,
-                    TokenTypeIdentifiers.Private.UserCode          => JsonWebTokenTypes.Private.UserCode,
+                    TokenTypeIdentifiers.AccessToken                    => JsonWebTokenTypes.AccessToken,
+                    TokenTypeIdentifiers.Private.AuthorizationCode      => JsonWebTokenTypes.Private.AuthorizationCode,
+                    TokenTypeIdentifiers.Private.BackchannelLogoutToken => JsonWebTokenTypes.BackchannelLogoutToken,
+                    TokenTypeIdentifiers.Private.DeviceCode             => JsonWebTokenTypes.Private.DeviceCode,
+                    TokenTypeIdentifiers.IdentityToken                  => JsonWebTokenTypes.GenericJsonWebToken,
+                    TokenTypeIdentifiers.RefreshToken                   => JsonWebTokenTypes.Private.RefreshToken,
+                    TokenTypeIdentifiers.Private.RequestToken           => JsonWebTokenTypes.Private.RequestToken,
+                    TokenTypeIdentifiers.Private.UserCode               => JsonWebTokenTypes.Private.UserCode,
 
                     string value => value
                 };

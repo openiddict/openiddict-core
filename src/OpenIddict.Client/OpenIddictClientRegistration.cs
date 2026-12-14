@@ -66,6 +66,15 @@ public sealed class OpenIddictClientRegistration
     public Uri? PostLogoutRedirectUri { get; set; }
 
     /// <summary>
+    /// Gets or sets the URI of the backchannel logout endpoint that will receive the logout notifications.
+    /// </summary>
+    /// <remarks>
+    /// Note: this value is automatically added to
+    /// <see cref="OpenIddictClientOptions.BackchannelLogoutEndpointUris"/>.
+    /// </remarks>
+    public Uri? BackchannelLogoutUri { get; set; }
+
+    /// <summary>
     /// Gets the list of encryption credentials used to create tokens for this client.
     /// Multiple credentials can be added to support key rollover, but if X.509 keys
     /// are used, at least one of them must have a valid creation/expiration date.
