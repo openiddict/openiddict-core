@@ -13,6 +13,11 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Primitives" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+    <!--
+      Note: Microsoft.IdentityModel.Tokens depends on Microsoft.Bcl.Cryptography >= 10.0.2.
+      A direct reference is required so restore selects a patched version instead of that minimum.
+    -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
