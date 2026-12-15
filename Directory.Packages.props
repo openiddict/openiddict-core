@@ -53,7 +53,7 @@
     <PackageVersion Include="System.Collections.Immutable"                          Version="10.0.15"            />
     <PackageVersion Include="System.Net.Http.Json"                                  Version="10.0.15"            />
     <PackageVersion Include="System.Security.Cryptography.Xml"                      Version="10.0.15"            />
-    <PackageVersion Include="System.Text.Json"                                      Version="10.0.15"            />
+    <PackageVersion Include="System.Text.Json"                                      Version="10.0.16"            />
 
     <!--
       Note: the following references are exclusively used in the test projects:
