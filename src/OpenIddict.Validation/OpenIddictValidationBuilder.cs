@@ -613,6 +613,24 @@ public sealed class OpenIddictValidationBuilder
         => Configure(options => options.EnableTokenEntryValidation = true);
 
     /// <summary>
+    /// Registers the specified scopes as supported scopes so they
+    /// can be returned as part of the protected resource metadata document.
+    /// </summary>
+    /// <param name="scopes">The supported scopes.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder RegisterScopes(params string[] scopes)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+
+        if (Array.Exists(scopes, string.IsNullOrEmpty))
+        {
+            throw new ArgumentException(SR.FormatID0457(nameof(scopes)), nameof(scopes));
+        }
+
+        return Configure(options => options.Scopes.UnionWith(scopes));
+    }
+
+    /// <summary>
     /// Sets the client assertion lifetime, after which backchannel requests
     /// using an expired client assertion should be automatically rejected by the server.
     /// Using long-lived client assertion or assertions that never expire is not recommended.
@@ -717,6 +735,136 @@ public sealed class OpenIddictValidationBuilder
         }
 
         return SetIssuer(value);
+    }
+
+    /// <summary>
+    /// Sets the relative or absolute URIs associated to the JSON Web Key Set endpoint.
+    /// If an empty array is specified, the endpoint will be considered disabled.
+    /// Note: only the first URI will be returned as part of the protected resource metadata document.
+    /// </summary>
+    /// <param name="uris">The URIs associated to the endpoint.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetJsonWebKeySetEndpointUris(
+        [StringSyntax(StringSyntaxAttribute.Uri)] params string[] uris)
+    {
+        ArgumentNullException.ThrowIfNull(uris);
+
+        return SetJsonWebKeySetEndpointUris([.. uris.Select(uri => new Uri(uri, UriKind.RelativeOrAbsolute))]);
+    }
+
+    /// <summary>
+    /// Sets the relative or absolute URIs associated to the JSON Web Key Set endpoint.
+    /// If an empty array is specified, the endpoint will be considered disabled.
+    /// Note: only the first URI will be returned as part of the protected resource metadata document.
+    /// </summary>
+    /// <param name="uris">The URIs associated to the endpoint.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetJsonWebKeySetEndpointUris(params Uri[] uris)
+    {
+        ArgumentNullException.ThrowIfNull(uris);
+
+        if (Array.Exists(uris, OpenIddictHelpers.IsImplicitFileUri))
+        {
+            throw new ArgumentException(SR.GetResourceString(SR.ID0072), nameof(uris));
+        }
+
+        if (Array.Exists(uris, static uri => uri.OriginalString.StartsWith("~", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException(SR.FormatID0081("~"), nameof(uris));
+        }
+
+        return Configure(options =>
+        {
+            options.JsonWebKeySetEndpointUris.Clear();
+            options.JsonWebKeySetEndpointUris.AddRange(uris);
+        });
+    }
+
+    /// <summary>
+    /// Sets the relative or absolute URIs associated to the protected resource metadata endpoint.
+    /// If an empty array is specified, the endpoint will be considered disabled.
+    /// Note: only the first URI will be returned as part of the WWW-Authenticate header.
+    /// </summary>
+    /// <remarks>
+    /// Note: the default URI defined by the OAuth 2.0 protected resource
+    /// metadata specification is ".well-known/oauth-protected-resource".
+    /// </remarks>
+    /// <param name="uris">The URIs associated to the endpoint.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetProtectedResourceMetadataEndpointUris(
+        [StringSyntax(StringSyntaxAttribute.Uri)] params string[] uris)
+    {
+        ArgumentNullException.ThrowIfNull(uris);
+
+        return SetProtectedResourceMetadataEndpointUris([.. uris.Select(uri => new Uri(uri, UriKind.RelativeOrAbsolute))]);
+    }
+
+    /// <summary>
+    /// Sets the relative or absolute URIs associated to the protected resource metadata endpoint.
+    /// If an empty array is specified, the endpoint will be considered disabled.
+    /// Note: only the first URI will be returned as part of the WWW-Authenticate header.
+    /// </summary>
+    /// <remarks>
+    /// Note: the default URI defined by the OAuth 2.0 protected resource
+    /// metadata specification is ".well-known/oauth-protected-resource".
+    /// </remarks>
+    /// <param name="uris">The URIs associated to the endpoint.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetProtectedResourceMetadataEndpointUris(params Uri[] uris)
+    {
+        ArgumentNullException.ThrowIfNull(uris);
+
+        if (Array.Exists(uris, OpenIddictHelpers.IsImplicitFileUri))
+        {
+            throw new ArgumentException(SR.GetResourceString(SR.ID0072), nameof(uris));
+        }
+
+        if (Array.Exists(uris, static uri => uri.OriginalString.StartsWith("~", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException(SR.FormatID0081("~"), nameof(uris));
+        }
+
+        return Configure(options =>
+        {
+            options.ProtectedResourceMetadataEndpointUris.Clear();
+            options.ProtectedResourceMetadataEndpointUris.AddRange(uris);
+        });
+    }
+
+    /// <summary>
+    /// Sets the absolute URI identifying this resource server, which is returned
+    /// as part of the OAuth 2.0 protected resource metadata document.
+    /// </summary>
+    /// <param name="uri">The resource identifier.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetResource(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+
+        if (!uri.IsAbsoluteUri || OpenIddictHelpers.IsImplicitFileUri(uri) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new ArgumentException(SR.GetResourceString(SR.ID0537), nameof(uri));
+        }
+
+        return Configure(options => options.Resource = uri);
+    }
+
+    /// <summary>
+    /// Sets the absolute URI identifying this resource server, which is returned
+    /// as part of the OAuth 2.0 protected resource metadata document.
+    /// </summary>
+    /// <param name="uri">The resource identifier.</param>
+    /// <returns>The <see cref="OpenIddictValidationBuilder"/> instance.</returns>
+    public OpenIddictValidationBuilder SetResource([StringSyntax(StringSyntaxAttribute.Uri)] string uri)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(uri);
+
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out Uri? value))
+        {
+            throw new ArgumentException(SR.GetResourceString(SR.ID0537), nameof(uri));
+        }
+
+        return SetResource(value);
     }
 
     /// <summary>

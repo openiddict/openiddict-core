@@ -40,6 +40,7 @@ public static class OpenIddictValidationOwinExtensions
         builder.Services.TryAddSingleton<RequireAccessTokenExtractionFromBodyFormEnabled>();
         builder.Services.TryAddSingleton<RequireAccessTokenExtractionFromQueryStringEnabled>();
         builder.Services.TryAddSingleton<RequireOwinRequest>();
+        builder.Services.TryAddSingleton<RequireTransportSecurityRequirementEnabled>();
 
         // Register the option initializers used by the OpenIddict OWIN validation integration services.
         // Note: TryAddEnumerable() is used here to ensure the initializers are only registered once.

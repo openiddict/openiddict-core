@@ -139,6 +139,38 @@ public sealed class OpenIddictValidationOptions
     public Uri? ConfigurationEndpoint { get; set; }
 
     /// <summary>
+    /// Gets the relative or absolute URIs associated to the JSON Web Key Set endpoint.
+    /// </summary>
+    /// <remarks>
+    /// Note: the JSON Web Key Set endpoint is disabled by default and must be explicitly enabled.
+    /// </remarks>
+    public List<Uri> JsonWebKeySetEndpointUris { get; } = [];
+
+    /// <summary>
+    /// Gets the relative or absolute URIs associated to the protected resource metadata endpoint.
+    /// </summary>
+    /// <remarks>
+    /// Note: the protected resource metadata endpoint is disabled by default and must be explicitly enabled.
+    /// </remarks>
+    public List<Uri> ProtectedResourceMetadataEndpointUris { get; } = [];
+
+    /// <summary>
+    /// Gets or sets the absolute URI identifying this resource server, which is returned
+    /// as the "resource" node of the OAuth 2.0 protected resource metadata document.
+    /// </summary>
+    /// <remarks>
+    /// Note: if this property is not explicitly set, the base URI of
+    /// the current request is automatically used as a fallback value.
+    /// </remarks>
+    public Uri? Resource { get; set; }
+
+    /// <summary>
+    /// Gets the OAuth 2.0 scopes that can be used to request access tokens for this resource
+    /// server and that are returned as part of the protected resource metadata document.
+    /// </summary>
+    public HashSet<string> Scopes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Gets or sets the OAuth 2.0/OpenID Connect static server configuration, if applicable.
     /// </summary>
     public OpenIddictConfiguration? Configuration { get; set; }

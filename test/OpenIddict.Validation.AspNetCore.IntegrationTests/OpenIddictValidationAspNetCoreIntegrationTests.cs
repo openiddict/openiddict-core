@@ -7,6 +7,7 @@
 using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -28,6 +29,131 @@ public class OpenIddictValidationAspNetCoreIntegrationTests : OpenIddictValidati
     public OpenIddictValidationAspNetCoreIntegrationTests(ITestOutputHelper outputHelper)
         : base(outputHelper)
     {
+    }
+
+    [Fact]
+    public async Task HandleProtectedResourceMetadataRequest_DisabledBearerMethodsAreNotReturned()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseAspNetCore()
+                   .DisableAccessTokenExtractionFromBodyForm()
+                   .DisableAccessTokenExtractionFromQueryString();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Equal([BearerMethods.Header], (ImmutableArray<string?>?) response[Metadata.BearerMethodsSupported]);
+    }
+
+    [Theory]
+    [InlineData("/.well-known/jwks")]
+    [InlineData("/.well-known/oauth-protected-resource")]
+    public async Task ProcessRequest_RejectsInsecureHttpRequests(string uri)
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetJsonWebKeySetEndpointUris("/.well-known/jwks")
+                   .SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseAspNetCore()
+                   .Configure(options => options.DisableTransportSecurityRequirement = false);
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync(uri);
+
+        // Assert
+        Assert.Equal(Errors.InvalidRequest, response.Error);
+        Assert.Equal(SR.GetResourceString(SR.ID2083), response.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2083), response.ErrorUri);
+    }
+
+    [Theory]
+    [InlineData("/.well-known/jwks")]
+    [InlineData("/.well-known/oauth-protected-resource")]
+    public async Task ProcessRequest_RejectsRequestsWithoutHostHeader(string uri)
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetJsonWebKeySetEndpointUris("/.well-known/jwks")
+                   .SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            // Note: the Host header is always required, even if the issuer and resource are explicitly set.
+            options.SetIssuer("https://fabrikam.com/")
+                   .SetResource("https://api.fabrikam.com/");
+
+            options.AddEventHandler<ProcessRequestContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    context.Transaction.GetHttpRequest()!.Host = default;
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(int.MinValue);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync(uri);
+
+        // Assert
+        Assert.Equal(Errors.InvalidRequest, response.Error);
+        Assert.Equal(SR.FormatID2081("Host"), response.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2081), response.ErrorUri);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIsIndentedByDefault()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Contains("\n", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIndentationCanBeSuppressed()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseAspNetCore().SuppressJsonResponseIndentation();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.DoesNotContain("\n", response, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +249,9 @@ public class OpenIddictValidationAspNetCoreIntegrationTests : OpenIddictValidati
             services.AddOpenIddict()
                 .AddValidation(options =>
                 {
-                    options.UseAspNetCore();
+                    // Note: the TestServer used by the integration tests doesn't support HTTPS.
+                    options.UseAspNetCore()
+                           .DisableTransportSecurityRequirement();
 
                     configuration?.Invoke(options);
                 });

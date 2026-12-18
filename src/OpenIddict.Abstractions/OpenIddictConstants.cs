@@ -60,6 +60,13 @@ public static class OpenIddictConstants
         public const string Permanent = "permanent";
     }
 
+    public static class BearerMethods
+    {
+        public const string Body = "body";
+        public const string Header = "header";
+        public const string Query = "query";
+    }
+
     public static class Claims
     {
         public const string AccessTokenHash = "at_hash";
@@ -292,8 +299,10 @@ public static class OpenIddictConstants
         public const string AcrValuesSupported = "acr_values_supported";
         public const string AuthorizationEndpoint = "authorization_endpoint";
         public const string AuthorizationResponseIssParameterSupported = "authorization_response_iss_parameter_supported";
+        public const string AuthorizationServers = "authorization_servers";
         public const string BackchannelLogoutSupported = "backchannel_logout_supported";
         public const string BackchannelLogoutSessionSupported = "backchannel_logout_session_supported";
+        public const string BearerMethodsSupported = "bearer_methods_supported";
         public const string ClaimsLocalesSupported = "claims_locales_supported";
         public const string ClaimsParameterSupported = "claims_parameter_supported";
         public const string ClaimsSupported = "claims_supported";
@@ -325,6 +334,12 @@ public static class OpenIddictConstants
         public const string RequestUriParameterSupported = "request_uri_parameter_supported";
         public const string RequirePushedAuthorizationRequests = "require_pushed_authorization_requests";
         public const string RequireRequestUriRegistration = "require_request_uri_registration";
+        public const string Resource = "resource";
+        public const string ResourceDocumentation = "resource_documentation";
+        public const string ResourceName = "resource_name";
+        public const string ResourcePolicyUri = "resource_policy_uri";
+        public const string ResourceSigningAlgValuesSupported = "resource_signing_alg_values_supported";
+        public const string ResourceTosUri = "resource_tos_uri";
         public const string ResponseModesSupported = "response_modes_supported";
         public const string ResponseTypesSupported = "response_types_supported";
         public const string RevocationEndpoint = "revocation_endpoint";
@@ -406,6 +421,7 @@ public static class OpenIddictConstants
         public const string RequestedTokenType = "requested_token_type";
         public const string RequestUri = "request_uri";
         public const string Resource = "resource";
+        public const string ResourceMetadata = "resource_metadata";
         public const string ResponseMode = "response_mode";
         public const string ResponseType = "response_type";
         public const string Scope = "scope";
