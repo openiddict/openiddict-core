@@ -57,6 +57,14 @@ public sealed class OpenIddictValidationOwinBuilder
     }
 
     /// <summary>
+    /// Disables the transport security requirement (HTTPS) enforced for the
+    /// endpoints handled by the OpenIddict validation stack.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictValidationOwinBuilder"/> instance.</returns>
+    public OpenIddictValidationOwinBuilder DisableTransportSecurityRequirement()
+        => Configure(options => options.DisableTransportSecurityRequirement = true);
+
+    /// <summary>
     /// Prevents OpenIddict from extracting access tokens from the standard "Authorization" header.
     /// </summary>
     /// <remarks>

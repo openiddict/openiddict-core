@@ -30,6 +30,8 @@ public static class OpenIddictValidationOwinHandlers
          * Request top-level processing:
          */
         ResolveRequestUri.Descriptor,
+        ValidateTransportSecurityRequirement.Descriptor,
+        ValidateRequestHostHeader.Descriptor,
 
         /*
          * Authentication processing:
@@ -138,6 +140,96 @@ public static class OpenIddictValidationOwinHandlers
             // limit of 65519 characters for the complete URI representation). To ensure no exception is thrown if the
             // URI cannot be built (which would also affect non-OpenIddict endpoints), Uri.TryCreate() is used here.
             static Uri? CreateUri(string value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ? uri : null;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for rejecting requests sent to the endpoints
+    /// handled by the OpenIddict validation stack that don't use transport security.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by OWIN.
+    /// </summary>
+    public sealed class ValidateTransportSecurityRequirement : IOpenIddictValidationHandler<ProcessRequestContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<ProcessRequestContext>()
+                .AddFilter<RequireOwinRequest>()
+                .AddFilter<RequireTransportSecurityRequirementEnabled>()
+                .UseSingletonHandler<ValidateTransportSecurityRequirement>()
+                .SetOrder(InferEndpointType.Descriptor.Order + 250)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessRequestContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to OWIN requests. If The OWIN request cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var request = context.Transaction.GetOwinRequest()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0120));
+
+            // Don't require that transport security be used if the request is not handled by OpenIddict.
+            if (context.EndpointType is not OpenIddictValidationEndpointType.Unknown && !request.IsSecure)
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2083),
+                    uri: SR.FormatID8000(SR.ID2083));
+
+                return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for validating the Host header of requests
+    /// sent to the endpoints handled by the OpenIddict validation stack.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by OWIN.
+    /// </summary>
+    public sealed class ValidateRequestHostHeader : IOpenIddictValidationHandler<ProcessRequestContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<ProcessRequestContext>()
+                .AddFilter<RequireOwinRequest>()
+                .UseSingletonHandler<ValidateRequestHostHeader>()
+                .SetOrder(ValidateTransportSecurityRequirement.Descriptor.Order + 250)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessRequestContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to OWIN requests. If The OWIN request cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var request = context.Transaction.GetOwinRequest()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0120));
+
+            // Don't require that the request host be present if the request is not handled by OpenIddict.
+            // Note: unlike API requests, requests sent to the endpoints handled by the validation stack
+            // always require a Host header, as the returned documents contain absolute URIs that are
+            // computed using the request URI (e.g the "jwks_uri" node of the resource metadata).
+            if (context.EndpointType is not OpenIddictValidationEndpointType.Unknown && string.IsNullOrEmpty(request.Host.Value))
+            {
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.FormatID2081(Headers.Host),
+                    uri: SR.FormatID8000(SR.ID2081));
+
+                return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
         }
     }
 

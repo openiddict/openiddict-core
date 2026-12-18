@@ -39,6 +39,7 @@ public static class OpenIddictValidationAspNetCoreExtensions
         builder.Services.TryAddSingleton<RequireAccessTokenExtractionFromBodyFormEnabled>();
         builder.Services.TryAddSingleton<RequireAccessTokenExtractionFromQueryStringEnabled>();
         builder.Services.TryAddSingleton<RequireHttpRequest>();
+        builder.Services.TryAddSingleton<RequireTransportSecurityRequirementEnabled>();
 
         // Register the option initializer used by the OpenIddict ASP.NET Core validation integration services.
         // Note: TryAddEnumerable() is used here to ensure the initializers are only registered once.

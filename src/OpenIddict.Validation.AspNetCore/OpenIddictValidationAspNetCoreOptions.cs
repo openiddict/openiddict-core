@@ -12,6 +12,16 @@ namespace OpenIddict.Validation.AspNetCore;
 public sealed class OpenIddictValidationAspNetCoreOptions
 {
     /// <summary>
+    /// Gets or sets a boolean indicating whether incoming requests arriving on insecure endpoints should be rejected.
+    /// By default, this property is set to <see langword="false"/> to help mitigate man-in-the-middle attacks.
+    /// </summary>
+    /// <remarks>
+    /// Note: this setting only applies to the endpoints handled by the OpenIddict validation stack
+    /// (e.g the protected resource metadata or JSON Web Key Set endpoints), not to API requests.
+    /// </remarks>
+    public bool DisableTransportSecurityRequirement { get; set; }
+
+    /// <summary>
     /// Gets or sets a boolean indicating whether the built-in logic extracting
     /// access tokens from the standard "Authorization" header should be disabled.
     /// </summary>

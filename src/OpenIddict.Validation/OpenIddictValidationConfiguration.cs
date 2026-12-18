@@ -145,6 +145,12 @@ public sealed class OpenIddictValidationConfiguration : IPostConfigureOptions<Op
             builder.AddError(SR.GetResourceString(SR.ID0537));
         }
 
+        // Ensure endpoint URIs are unique across endpoints.
+        if (options.JsonWebKeySetEndpointUris.Intersect(options.ProtectedResourceMetadataEndpointUris).Any())
+        {
+            builder.AddError(SR.GetResourceString(SR.ID0285));
+        }
+
         if (options.ConfigurationManager is null)
         {
             builder.AddError(SR.GetResourceString(SR.ID0523));

@@ -75,6 +75,25 @@ public static class OpenIddictValidationOwinHandlerFilters
     }
 
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if the HTTPS requirement was disabled.
+    /// </summary>
+    public sealed class RequireTransportSecurityRequirementEnabled : IOpenIddictValidationHandlerFilter<BaseContext>
+    {
+        private readonly IOptionsMonitor<OpenIddictValidationOwinOptions> _options;
+
+        public RequireTransportSecurityRequirementEnabled(IOptionsMonitor<OpenIddictValidationOwinOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(!_options.CurrentValue.DisableTransportSecurityRequirement);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if no OWIN request can be found.
     /// </summary>
     public sealed class RequireOwinRequest : IOpenIddictValidationHandlerFilter<BaseContext>

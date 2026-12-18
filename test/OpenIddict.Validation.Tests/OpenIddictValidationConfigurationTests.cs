@@ -228,6 +228,40 @@ public class OpenIddictValidationConfigurationTests
     }
 
     [Fact]
+    public void Validate_ReturnsAnErrorWhenEndpointUrisAreNotUniqueAcrossEndpoints()
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.JsonWebKeySetEndpointUris.Add(new Uri("/.well-known/endpoint", UriKind.Relative));
+        options.ProtectedResourceMetadataEndpointUris.Add(new Uri("/.well-known/endpoint", UriKind.Relative));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0285), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenEndpointUrisAreUniqueAcrossEndpoints()
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.JsonWebKeySetEndpointUris.Add(new Uri("/.well-known/jwks", UriKind.Relative));
+        options.ProtectedResourceMetadataEndpointUris.Add(new Uri("/.well-known/oauth-protected-resource", UriKind.Relative));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0285), result.Failures ?? [], StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Validate_ReturnsAnErrorWhenConfigurationIssuerDoesNotMatchOptionsIssuer()
     {
         // Arrange

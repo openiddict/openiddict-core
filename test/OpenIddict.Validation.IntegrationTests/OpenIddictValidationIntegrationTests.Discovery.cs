@@ -8,6 +8,7 @@ using System.Buffers.Text;
 using System.Collections.Immutable;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -707,6 +708,38 @@ public abstract partial class OpenIddictValidationIntegrationTests
         Assert.Equal(SecurityAlgorithms.RsaOAEP, (string?) key?[JsonWebKeyParameterNames.Alg]);
         Assert.Equal(parameters.Exponent, Base64Url.DecodeFromChars((string?) key?[JsonWebKeyParameterNames.E]));
         Assert.Equal(parameters.Modulus, Base64Url.DecodeFromChars((string?) key?[JsonWebKeyParameterNames.N]));
+    }
+
+    [Fact]
+    public async Task HandleJsonWebKeySetRequest_X509CertificateThumbprintsAndChainAreExposed()
+    {
+        // Arrange
+        using var algorithm = RSA.Create(keySizeInBits: 2048);
+        var request = new CertificateRequest("CN=Fabrikam", algorithm, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetJsonWebKeySetEndpointUris("/.well-known/jwks");
+
+            options.AddSigningCredentials(new SigningCredentials(
+                new X509SecurityKey(certificate, "signing_key"), SecurityAlgorithms.RsaSha256));
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/.well-known/jwks");
+        var key = response[Parameters.Keys]?[0];
+
+        // Assert
+        Assert.Equal("signing_key", (string?) key?[JsonWebKeyParameterNames.Kid]);
+        Assert.Equal(Base64Url.EncodeToString(certificate.GetCertHash()),
+            (string?) key?[JsonWebKeyParameterNames.X5t]);
+        Assert.Equal(Base64Url.EncodeToString(certificate.GetCertHash(HashAlgorithmName.SHA256)),
+            (string?) key?[JsonWebKeyParameterNames.X5tS256]);
+        Assert.Equal([Convert.ToBase64String(certificate.RawData)],
+            (ImmutableArray<string?>?) key?[JsonWebKeyParameterNames.X5c]);
     }
 
     [Fact]

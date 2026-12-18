@@ -1307,6 +1307,11 @@ public static partial class OpenIddictValidationHandlers
                         key[JsonWebKeyParameterNames.X5t] = notification.Keys[index].X5t;
                     }
 
+                    if (!string.IsNullOrEmpty(notification.Keys[index].X5tS256))
+                    {
+                        key[JsonWebKeyParameterNames.X5tS256] = notification.Keys[index].X5tS256;
+                    }
+
                     if (!string.IsNullOrEmpty(notification.Keys[index].X5u))
                     {
                         key[JsonWebKeyParameterNames.X5u] = notification.Keys[index].X5u;
