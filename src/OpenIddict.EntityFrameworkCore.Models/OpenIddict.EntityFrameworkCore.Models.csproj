@@ -12,6 +12,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+
+    <!--
+      Note: Microsoft.IdentityModel.Tokens depends on Microsoft.Bcl.Cryptography >= 10.0.2. To ensure
+      a patched version is used instead of that minimum, a direct reference is explicitly added here.
+    -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
 </Project>

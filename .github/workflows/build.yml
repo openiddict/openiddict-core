@@ -55,11 +55,11 @@ jobs:
         distribution: temurin
         java-version: 21
 
-    - name: Select Xcode 27.2
+    - name: Select Xcode 27.3
       if: runner.os == 'macOS'
       shell: bash
       run: |
-        export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+        export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
         xcodebuild -version
         echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
 
@@ -70,7 +70,7 @@ jobs:
     - name: Set up .NET 10 SDK and runtime
       uses: actions/setup-dotnet@c2fa09f4bde5ebb9d1777cf28262a3eb3db3ced7 # v5.2.0
       with:
-        dotnet-version: 10.0.115
+        dotnet-version: 10.0.116
 
     - name: Set package version
       shell: pwsh
