@@ -54,6 +54,7 @@ public static partial class OpenIddictServerOwinHandlers
         .. Discovery.DefaultHandlers,
         .. Exchange.DefaultHandlers,
         .. Introspection.DefaultHandlers,
+        .. Registration.DefaultHandlers,
         .. Revocation.DefaultHandlers,
         .. Session.DefaultHandlers,
         .. UserInfo.DefaultHandlers
@@ -1018,6 +1019,15 @@ public static partial class OpenIddictServerOwinHandlers
                 // See https://datatracker.ietf.org/doc/html/rfc9126#section-2.2 for more information.
                 (OpenIddictServerEndpointType.PushedAuthorization, null or { Length: 0 }) => 201,
 
+                // Note: for successful registration responses, the returned HTTP status code MUST be 201.
+                // See https://datatracker.ietf.org/doc/html/rfc7591#section-3.2.1 for more information.
+                (OpenIddictServerEndpointType.Registration, null or { Length: 0 }) => 201,
+
+                // Note: successful delete operations MUST result in an empty 204 response.
+                // See https://datatracker.ietf.org/doc/html/rfc7592#section-2.3 for more information.
+                (OpenIddictServerEndpointType.RegistrationManagement, null or { Length: 0 })
+                    when context.Transaction.Response.Count is 0 => 204,
+
                 // Note: the default code may be replaced by another handler (e.g when doing redirects).
                 (_, null or { Length: 0 }) => 200,
 
@@ -1027,6 +1037,11 @@ public static partial class OpenIddictServerOwinHandlers
                 // https://openid.net/specs/openid-connect-core-1_0.html#UserInfoError.
                 (OpenIddictServerEndpointType.UserInfo, Errors.InvalidToken       or Errors.MissingToken)      => 401,
                 (OpenIddictServerEndpointType.UserInfo, Errors.InsufficientAccess or Errors.InsufficientScope) => 403,
+
+                // Errors caused by invalid initial or registration access tokens follow the same logic.
+                // See https://datatracker.ietf.org/doc/html/rfc7592#section-2 for more information.
+                (OpenIddictServerEndpointType.Registration or OpenIddictServerEndpointType.RegistrationManagement,
+                    Errors.InvalidToken or Errors.MissingToken) => 401,
 
                 // When client authentication is made using basic authentication, the authorization server
                 // MUST return a 401 response with a valid WWW-Authenticate header containing the HTTP Basic
@@ -1243,6 +1258,11 @@ public static partial class OpenIddictServerOwinHandlers
                 // see https://openid.net/specs/openid-connect-core-1_0.html#UserInfoError.
                 (OpenIddictServerEndpointType.UserInfo, _) => Schemes.Bearer,
 
+                // Errors caused by invalid initial or registration access tokens follow the same logic.
+                // See https://datatracker.ietf.org/doc/html/rfc7592#section-2 for more information.
+                (OpenIddictServerEndpointType.Registration or OpenIddictServerEndpointType.RegistrationManagement,
+                    Errors.InvalidToken or Errors.MissingToken) => Schemes.Bearer,
+
                 // When client authentication is made using basic authentication, the authorization server
                 // MUST return a 401 response with a valid WWW-Authenticate header containing the HTTP Basic
                 // authentication scheme. A similar error MAY be returned even when using client_secret_post.
@@ -1388,6 +1408,15 @@ public static partial class OpenIddictServerOwinHandlers
             // this may indicate that the request was incorrectly processed by another server stack.
             var response = context.Transaction.GetOwinRequest()?.Context.Response
                 ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0120));
+
+            // Note: 204 responses (e.g returned by the registration management endpoint) never include a body.
+            if (response.StatusCode is 204)
+            {
+                context.Logger.LogInformation(6145, SR.GetResourceString(SR.ID6145));
+                context.HandleRequest();
+
+                return;
+            }
 
             context.Logger.LogInformation(6142, SR.GetResourceString(SR.ID6142), context.Transaction.Response);
 

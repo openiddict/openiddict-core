@@ -1831,6 +1831,30 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   <data name="ID0536" xml:space="preserve">
     <value>Multiple client registrations match the issuer and audiences of the backchannel logout token. Ensure that each logout token identifies a single client registration.</value>
   </data>
+  <data name="ID0543" xml:space="preserve">
+    <value>The registration request was not correctly extracted. To extract registration requests, create a class implementing 'IOpenIddictServerHandler&lt;ExtractRegistrationRequestContext&gt;' and register it using 'services.AddOpenIddict().AddServer().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0544" xml:space="preserve">
+    <value>The registration response was not correctly applied. To apply registration responses, create a class implementing 'IOpenIddictServerHandler&lt;ApplyRegistrationResponseContext&gt;' and register it using 'services.AddOpenIddict().AddServer().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0545" xml:space="preserve">
+    <value>The registration management request was not correctly extracted. To extract registration management requests, create a class implementing 'IOpenIddictServerHandler&lt;ExtractRegistrationManagementRequestContext&gt;' and register it using 'services.AddOpenIddict().AddServer().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0546" xml:space="preserve">
+    <value>The registration management response was not correctly applied. To apply registration management responses, create a class implementing 'IOpenIddictServerHandler&lt;ApplyRegistrationManagementResponseContext&gt;' and register it using 'services.AddOpenIddict().AddServer().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0547" xml:space="preserve">
+    <value>No custom registration request handler was found. When enabling the degraded mode, a custom 'IOpenIddictServerHandler&lt;HandleRegistrationRequestContext&gt;' must be implemented to register client applications.</value>
+  </data>
+  <data name="ID0548" xml:space="preserve">
+    <value>No custom registration management request handlers were found. When enabling the degraded mode, custom 'IOpenIddictServerHandler&lt;ValidateRegistrationManagementRequestContext&gt;' and 'IOpenIddictServerHandler&lt;HandleRegistrationManagementRequestContext&gt;' handlers must be implemented to validate registration access tokens and manage client applications.</value>
+  </data>
+  <data name="ID0549" xml:space="preserve">
+    <value>The registration management endpoint cannot be enabled when the registration endpoint is disabled.</value>
+  </data>
+  <data name="ID0550" xml:space="preserve">
+    <value>The registration management endpoint cannot be enabled when token storage is disabled.</value>
+  </data>
   <data name="ID2000" xml:space="preserve">
     <value>The security token is missing.</value>
   </data>
@@ -2484,6 +2508,18 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   <data name="ID2217" xml:space="preserve">
     <value>The backchannel logout token was issued by an unknown authorization server.</value>
   </data>
+  <data name="ID2218" xml:space="preserve">
+    <value>The '{0}' and '{1}' parameters cannot be used together.</value>
+  </data>
+  <data name="ID2219" xml:space="preserve">
+    <value>The specified '{0}' is not compatible with the specified '{1}'.</value>
+  </data>
+  <data name="ID2220" xml:space="preserve">
+    <value>The request body must be a valid JSON object.</value>
+  </data>
+  <data name="ID2221" xml:space="preserve">
+    <value>The '{0}' parameter specified in the request body doesn't match the one specified in the query string.</value>
+  </data>
   <data name="ID4000" xml:space="preserve">
     <value>The '{0}' parameter shouldn't be null or empty at this point.</value>
   </data>
@@ -2552,6 +2588,9 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   </data>
   <data name="ID4022" xml:space="preserve">
     <value>The session identifier shouldn't be null or empty at this point.</value>
+  </data>
+  <data name="ID4023" xml:space="preserve">
+    <value>The application shouldn't be null at this point.</value>
   </data>
   <data name="ID6000" xml:space="preserve">
     <value>An error occurred while validating the token '{Token}'.</value>
@@ -3404,6 +3443,36 @@ This may indicate that the hashed entry is corrupted or malformed.</value>
   </data>
   <data name="ID6316" xml:space="preserve">
     <value>The session '{SessionId}' for client '{ClientId}' was ignored for backchannel logout because no backchannel logout URI was configured.</value>
+  </data>
+  <data name="ID6322" xml:space="preserve">
+    <value>The registration request was successfully extracted: {Request}.</value>
+  </data>
+  <data name="ID6323" xml:space="preserve">
+    <value>The registration request was successfully validated.</value>
+  </data>
+  <data name="ID6324" xml:space="preserve">
+    <value>The registration management request was successfully extracted: {Request}.</value>
+  </data>
+  <data name="ID6325" xml:space="preserve">
+    <value>The registration management request was successfully validated.</value>
+  </data>
+  <data name="ID6326" xml:space="preserve">
+    <value>The client metadata was rejected because the '{Parameter}' parameter was invalid or not supported.</value>
+  </data>
+  <data name="ID6327" xml:space="preserve">
+    <value>The registration management request was rejected because the registration access token was invalid or did not match the specified client application.</value>
+  </data>
+  <data name="ID6328" xml:space="preserve">
+    <value>The client application '{ClientId}' was successfully registered.</value>
+  </data>
+  <data name="ID6329" xml:space="preserve">
+    <value>The client application '{ClientId}' was successfully updated.</value>
+  </data>
+  <data name="ID6330" xml:space="preserve">
+    <value>The client application '{ClientId}' was successfully deleted.</value>
+  </data>
+  <data name="ID6331" xml:space="preserve">
+    <value>The registration management request was rejected because the mandatory '{Parameter}' parameter was missing.</value>
   </data>
   <data name="ID8000" xml:space="preserve">
     <value>https://documentation.openiddict.com/errors/{0}</value>

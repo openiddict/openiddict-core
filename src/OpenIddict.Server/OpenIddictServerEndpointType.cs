@@ -69,5 +69,15 @@ public enum OpenIddictServerEndpointType
     /// <summary>
     /// Pushed authorization endpoint.
     /// </summary>
-    PushedAuthorization = 11
+    PushedAuthorization = 11,
+
+    /// <summary>
+    /// Registration endpoint.
+    /// </summary>
+    Registration = 12,
+
+    /// <summary>
+    /// Registration management endpoint.
+    /// </summary>
+    RegistrationManagement = 13
 }

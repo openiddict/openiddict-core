@@ -101,6 +101,16 @@ public sealed class OpenIddictServerOptions
     public List<Uri> PushedAuthorizationEndpointUris { get; } = [];
 
     /// <summary>
+    /// Gets the absolute and relative URIs associated to the registration endpoint.
+    /// </summary>
+    public List<Uri> RegistrationEndpointUris { get; } = [];
+
+    /// <summary>
+    /// Gets the absolute and relative URIs associated to the registration management endpoint.
+    /// </summary>
+    public List<Uri> RegistrationManagementEndpointUris { get; } = [];
+
+    /// <summary>
     /// Gets the absolute and relative URIs associated to the revocation endpoint.
     /// </summary>
     public List<Uri> RevocationEndpointUris { get; } = [];

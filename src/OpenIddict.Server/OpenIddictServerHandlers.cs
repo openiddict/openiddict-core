@@ -148,6 +148,7 @@ public static partial class OpenIddictServerHandlers
         .. Exchange.DefaultHandlers,
         .. Introspection.DefaultHandlers,
         .. Protection.DefaultHandlers,
+        .. Registration.DefaultHandlers,
         .. Revocation.DefaultHandlers,
         .. Session.DefaultHandlers,
         .. UserInfo.DefaultHandlers
@@ -180,18 +181,20 @@ public static partial class OpenIddictServerHandlers
             }
 
             context.EndpointType =
-                Matches(context.Options.AuthorizationEndpointUris)       ? OpenIddictServerEndpointType.Authorization       :
-                Matches(context.Options.ConfigurationEndpointUris)       ? OpenIddictServerEndpointType.Configuration       :
-                Matches(context.Options.DeviceAuthorizationEndpointUris) ? OpenIddictServerEndpointType.DeviceAuthorization :
-                Matches(context.Options.EndSessionEndpointUris)          ? OpenIddictServerEndpointType.EndSession          :
-                Matches(context.Options.EndUserVerificationEndpointUris) ? OpenIddictServerEndpointType.EndUserVerification :
-                Matches(context.Options.IntrospectionEndpointUris)       ? OpenIddictServerEndpointType.Introspection       :
-                Matches(context.Options.JsonWebKeySetEndpointUris)       ? OpenIddictServerEndpointType.JsonWebKeySet       :
-                Matches(context.Options.PushedAuthorizationEndpointUris) ? OpenIddictServerEndpointType.PushedAuthorization :
-                Matches(context.Options.RevocationEndpointUris)          ? OpenIddictServerEndpointType.Revocation          :
-                Matches(context.Options.TokenEndpointUris)               ? OpenIddictServerEndpointType.Token               :
-                Matches(context.Options.UserInfoEndpointUris)            ? OpenIddictServerEndpointType.UserInfo            :
-                                                                           OpenIddictServerEndpointType.Unknown;
+                Matches(context.Options.AuthorizationEndpointUris)          ? OpenIddictServerEndpointType.Authorization          :
+                Matches(context.Options.ConfigurationEndpointUris)          ? OpenIddictServerEndpointType.Configuration          :
+                Matches(context.Options.DeviceAuthorizationEndpointUris)    ? OpenIddictServerEndpointType.DeviceAuthorization    :
+                Matches(context.Options.EndSessionEndpointUris)             ? OpenIddictServerEndpointType.EndSession             :
+                Matches(context.Options.EndUserVerificationEndpointUris)    ? OpenIddictServerEndpointType.EndUserVerification    :
+                Matches(context.Options.IntrospectionEndpointUris)          ? OpenIddictServerEndpointType.Introspection          :
+                Matches(context.Options.JsonWebKeySetEndpointUris)          ? OpenIddictServerEndpointType.JsonWebKeySet          :
+                Matches(context.Options.PushedAuthorizationEndpointUris)    ? OpenIddictServerEndpointType.PushedAuthorization    :
+                Matches(context.Options.RegistrationEndpointUris)           ? OpenIddictServerEndpointType.Registration           :
+                Matches(context.Options.RegistrationManagementEndpointUris) ? OpenIddictServerEndpointType.RegistrationManagement :
+                Matches(context.Options.RevocationEndpointUris)             ? OpenIddictServerEndpointType.Revocation             :
+                Matches(context.Options.TokenEndpointUris)                  ? OpenIddictServerEndpointType.Token                  :
+                Matches(context.Options.UserInfoEndpointUris)               ? OpenIddictServerEndpointType.UserInfo               :
+                                                                              OpenIddictServerEndpointType.Unknown;
 
             if (context.EndpointType is not OpenIddictServerEndpointType.Unknown)
             {
