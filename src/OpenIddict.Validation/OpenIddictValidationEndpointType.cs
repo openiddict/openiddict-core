@@ -14,5 +14,15 @@ public enum OpenIddictValidationEndpointType
     /// <summary>
     /// Unknown endpoint.
     /// </summary>
-    Unknown = 0
+    Unknown = 0,
+
+    /// <summary>
+    /// Protected resource metadata endpoint.
+    /// </summary>
+    ProtectedResourceMetadata = 1,
+
+    /// <summary>
+    /// JSON Web Key Set endpoint.
+    /// </summary>
+    JsonWebKeySet = 2
 }

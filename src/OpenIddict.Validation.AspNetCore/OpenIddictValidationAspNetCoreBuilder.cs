@@ -92,6 +92,13 @@ public sealed class OpenIddictValidationAspNetCoreBuilder
         return Configure(options => options.Realm = realm);
     }
 
+    /// <summary>
+    /// Suppresses indentation for the JSON responses returned by the ASP.NET Core host.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictValidationAspNetCoreBuilder"/> instance.</returns>
+    public OpenIddictValidationAspNetCoreBuilder SuppressJsonResponseIndentation()
+        => Configure(options => options.SuppressJsonResponseIndentation = true);
+
     /// <inheritdoc/>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public override bool Equals([NotNullWhen(true)] object? obj) => base.Equals(obj);

@@ -25,6 +25,11 @@ public static partial class OpenIddictValidationHandlers
     public static ImmutableArray<OpenIddictValidationHandlerDescriptor> DefaultHandlers { get; } =
     [
         /*
+         * Top-level request processing:
+         */
+        InferEndpointType.Descriptor,
+
+        /*
          * Authentication processing:
          */
         EvaluateValidatedTokens.Descriptor,
@@ -49,6 +54,7 @@ public static partial class OpenIddictValidationHandlers
          * Challenge processing:
          */
         AttachDefaultChallengeError.Descriptor,
+        AttachResourceMetadataParameter.Descriptor,
         AttachCustomChallengeParameters.Descriptor,
 
         /*
@@ -61,6 +67,74 @@ public static partial class OpenIddictValidationHandlers
         .. Introspection.DefaultHandlers,
         .. Protection.DefaultHandlers
     ];
+
+    /// <summary>
+    /// Contains the logic responsible for inferring the endpoint type from the request URI.
+    /// </summary>
+    public sealed class InferEndpointType : IOpenIddictValidationHandler<ProcessRequestContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<ProcessRequestContext>()
+                .UseSingletonHandler<InferEndpointType>()
+                .SetOrder(int.MinValue + 100_000)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessRequestContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // If the base or request URIs couldn't be resolved, don't try to infer the endpoint type.
+            if (context is not { BaseUri.IsAbsoluteUri: true, RequestUri.IsAbsoluteUri: true })
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            context.EndpointType =
+                Matches(context.Options.JsonWebKeySetEndpointUris)             ? OpenIddictValidationEndpointType.JsonWebKeySet             :
+                Matches(context.Options.ProtectedResourceMetadataEndpointUris) ? OpenIddictValidationEndpointType.ProtectedResourceMetadata :
+                                                                                 OpenIddictValidationEndpointType.Unknown;
+
+            if (context.EndpointType is not OpenIddictValidationEndpointType.Unknown)
+            {
+                context.Logger.LogInformation(6317, SR.GetResourceString(SR.ID6317), context.EndpointType);
+            }
+
+            return ValueTask.CompletedTask;
+
+            bool Matches(IReadOnlyList<Uri> candidates)
+            {
+                for (var index = 0; index < candidates.Count; index++)
+                {
+                    var candidate = candidates[index];
+                    if (candidate.IsAbsoluteUri)
+                    {
+                        if (OpenIddictHelpers.IsEquivalentTo(candidate, context.RequestUri))
+                        {
+                            return true;
+                        }
+                    }
+
+                    else
+                    {
+                        var uri = OpenIddictHelpers.CreateAbsoluteUri(context.BaseUri, candidate);
+                        if (!OpenIddictHelpers.IsImplicitFileUri(uri) &&
+                             OpenIddictHelpers.IsBaseOf(context.BaseUri, uri) &&
+                             OpenIddictHelpers.IsEquivalentTo(uri, context.RequestUri))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+        }
+    }
 
     /// <summary>
     /// Contains the logic responsible for selecting the token types that should be validated.
@@ -1056,6 +1130,50 @@ public static partial class OpenIddictValidationHandlers
             context.Response.Error ??= notification?.Error ?? Errors.InsufficientAccess;
             context.Response.ErrorDescription ??= notification?.ErrorDescription ?? SR.GetResourceString(SR.ID2095);
             context.Response.ErrorUri ??= notification?.ErrorUri ?? SR.FormatID8000(SR.ID2095);
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for attaching the URI of the protected resource
+    /// metadata document to the challenge response, when the endpoint is enabled.
+    /// </summary>
+    public sealed class AttachResourceMetadataParameter : IOpenIddictValidationHandler<ProcessChallengeContext>
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<ProcessChallengeContext>()
+                .UseSingletonHandler<AttachResourceMetadataParameter>()
+                .SetOrder(AttachDefaultChallengeError.Descriptor.Order + 1_000)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(ProcessChallengeContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // Note: the protected resource metadata endpoint is disabled by default.
+            // If no URI was configured, don't return a "resource_metadata" parameter.
+            if (context.Options.ProtectedResourceMetadataEndpointUris is not [Uri uri, ..])
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            // If the URI is relative and the base URI of the current request cannot be determined, ignore it.
+            if (!uri.IsAbsoluteUri && context.BaseUri is not { IsAbsoluteUri: true })
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            // Attach the URI of the protected resource metadata document so that clients can dynamically discover
+            // the authorization servers that can be used to get access tokens for this resource server.
+            //
+            // For more information, see https://datatracker.ietf.org/doc/html/rfc9728#section-5.1.
+            context.Response[Parameters.ResourceMetadata] ??= OpenIddictHelpers.CreateAbsoluteUri(context.BaseUri, uri)!.AbsoluteUri;
 
             return ValueTask.CompletedTask;
         }

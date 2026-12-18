@@ -137,6 +137,14 @@ public sealed class OpenIddictValidationConfiguration : IPostConfigureOptions<Op
             }
         }
 
+        // Note: the resource identifier MUST be an absolute URI that doesn't include a fragment component.
+        // See https://datatracker.ietf.org/doc/html/rfc9728#section-1.2 for more information.
+        if (options.Resource is not null && (!options.Resource.IsAbsoluteUri ||
+            OpenIddictHelpers.IsImplicitFileUri(options.Resource) || !string.IsNullOrEmpty(options.Resource.Fragment)))
+        {
+            builder.AddError(SR.GetResourceString(SR.ID0537));
+        }
+
         if (options.ConfigurationManager is null)
         {
             builder.AddError(SR.GetResourceString(SR.ID0523));

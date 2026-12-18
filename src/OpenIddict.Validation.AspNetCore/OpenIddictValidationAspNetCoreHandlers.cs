@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore;
@@ -58,7 +59,34 @@ public static class OpenIddictValidationAspNetCoreHandlers
         AttachHttpResponseCode<ProcessErrorContext>.Descriptor,
         AttachCacheControlHeader<ProcessErrorContext>.Descriptor,
         AttachWwwAuthenticateHeader<ProcessErrorContext>.Descriptor,
-        ProcessChallengeErrorResponse<ProcessErrorContext>.Descriptor
+        ProcessChallengeErrorResponse<ProcessErrorContext>.Descriptor,
+
+        /*
+         * Protected resource metadata request extraction:
+         */
+        ExtractGetRequest<ExtractProtectedResourceMetadataRequestContext>.Descriptor,
+
+        /*
+         * Protected resource metadata request handling:
+         */
+        AttachBearerMethods.Descriptor,
+
+        /*
+         * Protected resource metadata response processing:
+         */
+        AttachHttpResponseCode<ApplyProtectedResourceMetadataResponseContext>.Descriptor,
+        ProcessJsonResponse<ApplyProtectedResourceMetadataResponseContext>.Descriptor,
+
+        /*
+         * JSON Web Key Set request extraction:
+         */
+        ExtractGetRequest<ExtractJsonWebKeySetRequestContext>.Descriptor,
+
+        /*
+         * JSON Web Key Set response processing:
+         */
+        AttachHttpResponseCode<ApplyJsonWebKeySetResponseContext>.Descriptor,
+        ProcessJsonResponse<ApplyJsonWebKeySetResponseContext>.Descriptor
     ];
 
     /// <summary>
@@ -297,6 +325,101 @@ public static class OpenIddictValidationAspNetCoreHandlers
                 context.AccessToken = token;
 
                 return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for extracting OpenID Connect requests from GET HTTP requests.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class ExtractGetRequest<TContext> : IOpenIddictValidationHandler<TContext> where TContext : BaseValidatingContext
+    {
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<TContext>()
+                .AddFilter<RequireHttpRequest>()
+                .UseSingletonHandler<ExtractGetRequest<TContext>>()
+                .SetOrder(int.MinValue + 100_000)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(TContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var request = context.Transaction.GetHttpRequest()
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            if (HttpMethods.IsGet(request.Method))
+            {
+                context.Transaction.Request = new OpenIddictRequest(request.Query);
+            }
+
+            else
+            {
+                context.Logger.LogInformation(6137, SR.GetResourceString(SR.ID6137), request.Method);
+
+                context.Reject(
+                    error: Errors.InvalidRequest,
+                    description: SR.GetResourceString(SR.ID2084),
+                    uri: SR.FormatID8000(SR.ID2084));
+
+                return ValueTask.CompletedTask;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for attaching the bearer token methods
+    /// supported by the ASP.NET Core host to the protected resource metadata document.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class AttachBearerMethods : IOpenIddictValidationHandler<HandleProtectedResourceMetadataRequestContext>
+    {
+        private readonly IOptionsMonitor<OpenIddictValidationAspNetCoreOptions> _options;
+
+        public AttachBearerMethods(IOptionsMonitor<OpenIddictValidationAspNetCoreOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<HandleProtectedResourceMetadataRequestContext>()
+                .AddFilter<RequireHttpRequest>()
+                .UseSingletonHandler<AttachBearerMethods>()
+                .SetOrder(Discovery.AttachScopes.Descriptor.Order + 500)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public ValueTask HandleAsync(HandleProtectedResourceMetadataRequestContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (!_options.CurrentValue.DisableAccessTokenExtractionFromAuthorizationHeader)
+            {
+                context.BearerMethods.Add(BearerMethods.Header);
+            }
+
+            if (!_options.CurrentValue.DisableAccessTokenExtractionFromBodyForm)
+            {
+                context.BearerMethods.Add(BearerMethods.Body);
+            }
+
+            if (!_options.CurrentValue.DisableAccessTokenExtractionFromQueryString)
+            {
+                context.BearerMethods.Add(BearerMethods.Query);
             }
 
             return ValueTask.CompletedTask;
@@ -556,8 +679,16 @@ public static class OpenIddictValidationAspNetCoreHandlers
                 return ValueTask.CompletedTask;
             }
 
-            // Note: unlike the server stack, the validation stack doesn't expose any endpoint
-            // and thus never returns responses containing a formatted body (e.g a JSON response).
+            // Note: errors returned by the endpoints exposed by the validation stack (e.g the protected
+            // resource metadata endpoint) are returned as JSON payloads by the Apply*Response handlers
+            // and MUST NOT include a WWW-Authenticate header, that is reserved to API endpoints.
+            if (context.EndpointType is not OpenIddictValidationEndpointType.Unknown)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            // Note: unlike the server stack, the validation stack doesn't return formatted
+            // error responses (e.g JSON responses) for requests made to API endpoints.
             //
             // As such, all errors - even errors indicating an invalid request - are returned
             // as part of the standard WWW-Authenticate header, as defined by the specification.
@@ -655,6 +786,62 @@ public static class OpenIddictValidationAspNetCoreHandlers
             context.HandleRequest();
 
             return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Contains the logic responsible for processing OpenID Connect responses that must be returned as JSON.
+    /// Note: this handler is not used when the OpenID Connect request is not initially handled by ASP.NET Core.
+    /// </summary>
+    public sealed class ProcessJsonResponse<TContext> : IOpenIddictValidationHandler<TContext> where TContext : BaseRequestContext
+    {
+        private readonly IOptionsMonitor<OpenIddictValidationAspNetCoreOptions> _options;
+
+        public ProcessJsonResponse(IOptionsMonitor<OpenIddictValidationAspNetCoreOptions> options)
+            => _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        /// <summary>
+        /// Gets the default descriptor definition assigned to this handler.
+        /// </summary>
+        public static OpenIddictValidationHandlerDescriptor Descriptor { get; }
+            = OpenIddictValidationHandlerDescriptor.CreateBuilder<TContext>()
+                .AddFilter<RequireHttpRequest>()
+                .UseSingletonHandler<ProcessJsonResponse<TContext>>()
+                .SetOrder(500_000)
+                .SetType(OpenIddictValidationHandlerType.BuiltIn)
+                .Build();
+
+        /// <inheritdoc/>
+        public async ValueTask HandleAsync(TContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            Debug.Assert(context.Transaction.Response is not null, SR.GetResourceString(SR.ID4007));
+
+            // This handler only applies to ASP.NET Core requests. If the HTTP context cannot be resolved,
+            // this may indicate that the request was incorrectly processed by another server stack.
+            var response = context.Transaction.GetHttpRequest()?.HttpContext.Response
+                ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0114));
+
+            context.Logger.LogInformation(6142, SR.GetResourceString(SR.ID6142), context.Transaction.Response);
+
+            using var stream = new MemoryStream();
+            using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+            {
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                Indented = !_options.CurrentValue.SuppressJsonResponseIndentation
+            });
+
+            context.Transaction.Response.WriteTo(writer);
+            writer.Flush();
+
+            response.ContentLength = stream.Length;
+            response.ContentType = "application/json;charset=UTF-8";
+
+            stream.Seek(offset: 0, loc: SeekOrigin.Begin);
+            await stream.CopyToAsync(response.Body, 4096, context.CancellationToken);
+
+            context.HandleRequest();
         }
     }
 }

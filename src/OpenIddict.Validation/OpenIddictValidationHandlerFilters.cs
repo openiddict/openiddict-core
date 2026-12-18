@@ -96,6 +96,20 @@ public static class OpenIddictValidationHandlerFilters
     }
 
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if the request is not a JSON Web Key Set request.
+    /// </summary>
+    public sealed class RequireJsonWebKeySetRequest : IOpenIddictValidationHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictValidationEndpointType.JsonWebKeySet);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if the selected token format is not JSON Web Token.
     /// </summary>
     public sealed class RequireJsonWebTokenFormat : IOpenIddictValidationHandlerFilter<GenerateTokenContext>
@@ -120,6 +134,20 @@ public static class OpenIddictValidationHandlerFilters
             ArgumentNullException.ThrowIfNull(context);
 
             return new(context.Options.ValidationType is OpenIddictValidationType.Direct);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the request is not a protected resource metadata request.
+    /// </summary>
+    public sealed class RequireProtectedResourceMetadataRequest : IOpenIddictValidationHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictValidationEndpointType.ProtectedResourceMetadata);
         }
     }
 

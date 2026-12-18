@@ -29,6 +29,66 @@ public class OpenIddictValidationOwinIntegrationTests : OpenIddictValidationInte
     }
 
     [Fact]
+    public async Task HandleProtectedResourceMetadataRequest_DisabledBearerMethodsAreNotReturned()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseOwin()
+                   .DisableAccessTokenExtractionFromBodyForm()
+                   .DisableAccessTokenExtractionFromQueryString();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Equal([BearerMethods.Header], (ImmutableArray<string?>?) response[Metadata.BearerMethodsSupported]);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIsIndentedByDefault()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Contains("\n", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIndentationCanBeSuppressed()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseOwin().SuppressJsonResponseIndentation();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.DoesNotContain("\n", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ProcessAuthentication_CreationDateIsMappedToIssuedUtc()
     {
         // Arrange
