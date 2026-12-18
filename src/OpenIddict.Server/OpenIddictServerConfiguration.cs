@@ -228,6 +228,8 @@ public sealed class OpenIddictServerConfiguration : IPostConfigureOptions<OpenId
             .Concat(options.IntrospectionEndpointUris.Distinct())
             .Concat(options.EndSessionEndpointUris.Distinct())
             .Concat(options.PushedAuthorizationEndpointUris.Distinct())
+            .Concat(options.RegistrationEndpointUris.Distinct())
+            .Concat(options.RegistrationManagementEndpointUris.Distinct())
             .Concat(options.RevocationEndpointUris.Distinct())
             .Concat(options.TokenEndpointUris.Distinct())
             .Concat(options.UserInfoEndpointUris.Distinct())
@@ -269,6 +271,21 @@ public sealed class OpenIddictServerConfiguration : IPostConfigureOptions<OpenId
         if (options.EndUserVerificationEndpointUris.Count is 0 && options.GrantTypes.Contains(GrantTypes.DeviceCode))
         {
             builder.AddError(SR.GetResourceString(SR.ID0080));
+        }
+
+        // Ensure the registration endpoint is enabled when the registration management endpoint is enabled,
+        // as the registration access tokens used by the management endpoint are issued by the registration endpoint.
+        if (options.RegistrationManagementEndpointUris.Count is not 0 && options.RegistrationEndpointUris.Count is 0)
+        {
+            builder.AddError(SR.GetResourceString(SR.ID0549));
+        }
+
+        // Ensure token storage is not disabled when the registration management endpoint is enabled, as the
+        // registration access tokens are stored in the database so they can be later validated and revoked.
+        if (options.RegistrationManagementEndpointUris.Count is not 0 &&
+            options.DisableTokenStorage && !options.EnableDegradedMode)
+        {
+            builder.AddError(SR.GetResourceString(SR.ID0550));
         }
 
         // Ensure the device grant is allowed when the device authorization endpoint is enabled.
@@ -562,6 +579,26 @@ public sealed class OpenIddictServerConfiguration : IPostConfigureOptions<OpenId
                 descriptor.FilterTypes.All(static type => !typeof(RequireDegradedModeDisabled).IsAssignableFrom(type))))
             {
                 builder.AddError(SR.GetResourceString(SR.ID0466));
+            }
+
+            if (options.RegistrationEndpointUris.Count is not 0 && !options.Handlers.Exists(static descriptor =>
+                descriptor.ContextType == typeof(HandleRegistrationRequestContext) &&
+                descriptor.Type is OpenIddictServerHandlerType.Custom &&
+                descriptor.FilterTypes.All(static type => !typeof(RequireDegradedModeDisabled).IsAssignableFrom(type))))
+            {
+                builder.AddError(SR.GetResourceString(SR.ID0547));
+            }
+
+            if (options.RegistrationManagementEndpointUris.Count is not 0 && (!options.Handlers.Exists(static descriptor =>
+                descriptor.ContextType == typeof(ValidateRegistrationManagementRequestContext) &&
+                descriptor.Type is OpenIddictServerHandlerType.Custom &&
+                descriptor.FilterTypes.All(static type => !typeof(RequireDegradedModeDisabled).IsAssignableFrom(type))) ||
+                !options.Handlers.Exists(static descriptor =>
+                descriptor.ContextType == typeof(HandleRegistrationManagementRequestContext) &&
+                descriptor.Type is OpenIddictServerHandlerType.Custom &&
+                descriptor.FilterTypes.All(static type => !typeof(RequireDegradedModeDisabled).IsAssignableFrom(type)))))
+            {
+                builder.AddError(SR.GetResourceString(SR.ID0548));
             }
 
             if (options.RevocationEndpointUris.Count is not 0 && !options.Handlers.Exists(static descriptor =>

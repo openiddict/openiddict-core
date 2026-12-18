@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
+using static OpenIddict.Server.OpenIddictServerEvents;
 
 namespace OpenIddict.Server.Tests;
 
@@ -558,6 +559,159 @@ public class OpenIddictServerConfigurationTests
 
         // Assert
         Assert.Contains(SR.GetResourceString(SR.ID0094), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenRegistrationEndpointUrisAreNotUnique()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        var uri = new Uri("https://www.contoso.com/connect/register");
+        options.RegistrationEndpointUris.Add(uri);
+        options.RegistrationManagementEndpointUris.Add(uri);
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0285), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenRegistrationManagementEndpointIsEnabledWithoutRegistrationEndpoint()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.RegistrationManagementEndpointUris.Add(new Uri("https://www.contoso.com/connect/register/manage"));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0549), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenRegistrationManagementEndpointIsEnabledWithRegistrationEndpoint()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+        options.RegistrationManagementEndpointUris.Add(new Uri("https://www.contoso.com/connect/register/manage"));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0549), result.Failures ?? [], StringComparer.Ordinal);
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0285), result.Failures ?? [], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenRegistrationManagementEndpointIsEnabledWithDisabledTokenStorage()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.DisableTokenStorage = true;
+        options.EnableDegradedMode = false;
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+        options.RegistrationManagementEndpointUris.Add(new Uri("https://www.contoso.com/connect/register/manage"));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0550), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenDegradedModeIsEnabledAndCustomRegistrationEndpointHandlersAreMissing()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+        options.EnableDegradedMode = true;
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0547), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenDegradedModeIsEnabledAndCustomRegistrationEndpointHandlerIsRegistered()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+        options.EnableDegradedMode = true;
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+        options.Handlers.Add(OpenIddictServerHandlerDescriptor.CreateBuilder<HandleRegistrationRequestContext>()
+            .UseInlineHandler(context => default)
+            .SetType(OpenIddictServerHandlerType.Custom)
+            .Build());
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0547), result.Failures ?? [], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenDegradedModeIsEnabledAndCustomRegistrationManagementEndpointHandlersAreMissing()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+        options.EnableDegradedMode = true;
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+        options.RegistrationManagementEndpointUris.Add(new Uri("https://www.contoso.com/connect/register/manage"));
+        options.Handlers.Add(OpenIddictServerHandlerDescriptor.CreateBuilder<HandleRegistrationManagementRequestContext>()
+            .UseInlineHandler(context => default)
+            .SetType(OpenIddictServerHandlerType.Custom)
+            .Build());
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0548), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenDegradedModeIsEnabledAndCustomRegistrationManagementEndpointHandlersAreRegistered()
+    {
+        // Arrange
+        var configuration = new OpenIddictServerConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+        options.EnableDegradedMode = true;
+        options.RegistrationEndpointUris.Add(new Uri("https://www.contoso.com/connect/register"));
+        options.RegistrationManagementEndpointUris.Add(new Uri("https://www.contoso.com/connect/register/manage"));
+        options.Handlers.Add(OpenIddictServerHandlerDescriptor.CreateBuilder<ValidateRegistrationManagementRequestContext>()
+            .UseInlineHandler(context => default)
+            .SetType(OpenIddictServerHandlerType.Custom)
+            .Build());
+        options.Handlers.Add(OpenIddictServerHandlerDescriptor.CreateBuilder<HandleRegistrationManagementRequestContext>()
+            .UseInlineHandler(context => default)
+            .SetType(OpenIddictServerHandlerType.Custom)
+            .Build());
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0548), result.Failures ?? [], StringComparer.Ordinal);
     }
 
     [Fact]

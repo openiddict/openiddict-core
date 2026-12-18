@@ -82,6 +82,11 @@ public static class OpenIddictServerExtensions
         builder.Services.TryAddSingleton<RequireResourcePermissionsEnabled>();
         builder.Services.TryAddSingleton<RequireResourceValidationEnabled>();
         builder.Services.TryAddSingleton<RequireResponseTypePermissionsEnabled>();
+        builder.Services.TryAddSingleton<RequireRegistrationManagementDeleteRequest>();
+        builder.Services.TryAddSingleton<RequireRegistrationManagementReadRequest>();
+        builder.Services.TryAddSingleton<RequireRegistrationManagementRequest>();
+        builder.Services.TryAddSingleton<RequireRegistrationManagementUpdateRequest>();
+        builder.Services.TryAddSingleton<RequireRegistrationRequest>();
         builder.Services.TryAddSingleton<RequireRevocationRequest>();
         builder.Services.TryAddSingleton<RequireScopePermissionsEnabled>();
         builder.Services.TryAddSingleton<RequireScopeValidationEnabled>();

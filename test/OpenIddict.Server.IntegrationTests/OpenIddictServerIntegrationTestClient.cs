@@ -5,7 +5,9 @@
  */
 
 using System.Collections.Immutable;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using AngleSharp.Html.Parser;
@@ -179,6 +181,40 @@ public class OpenIddictServerIntegrationTestClient : IAsyncDisposable
         using var response = await HttpClient.SendAsync(message);
 
         return await GetResponseAsync(response);
+    }
+
+    /// <summary>
+    /// Sends a request containing an optional JSON payload to the given endpoint and returns
+    /// the HTTP status code and the OpenID Connect response returned by the server.
+    /// </summary>
+    /// <param name="method">The HTTP method used to send the request.</param>
+    /// <param name="uri">The endpoint to which the request is sent.</param>
+    /// <param name="payload">The JSON payload to send, if applicable.</param>
+    /// <param name="token">The bearer token to attach to the Authorization header, if applicable.</param>
+    /// <param name="type">The content type used when sending the payload.</param>
+    /// <returns>The HTTP status code and the OpenID Connect response returned by the server.</returns>
+    public async Task<(HttpStatusCode StatusCode, OpenIddictResponse Response)> SendJsonAsync(
+        HttpMethod method, string uri, string? payload = null, string? token = null, string type = "application/json")
+    {
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentException.ThrowIfNullOrEmpty(uri);
+
+        using var message = new HttpRequestMessage(method, new Uri(HttpClient.BaseAddress!, uri));
+
+        if (!string.IsNullOrEmpty(token))
+        {
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        if (payload is not null)
+        {
+            message.Content = new StringContent(payload, Encoding.UTF8);
+            message.Content.Headers.ContentType = new MediaTypeHeaderValue(type) { CharSet = "utf-8" };
+        }
+
+        using var response = await HttpClient.SendAsync(message);
+
+        return (response.StatusCode, await GetResponseAsync(response));
     }
 
     private HttpRequestMessage CreateRequestMessage(OpenIddictRequest request, HttpMethod method, Uri uri)

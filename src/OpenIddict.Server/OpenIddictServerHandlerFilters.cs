@@ -642,6 +642,82 @@ public static class OpenIddictServerHandlerFilters
     }
 
     /// <summary>
+    /// Represents a filter that excludes the associated handlers if the request is not a registration request.
+    /// </summary>
+    public sealed class RequireRegistrationRequest : IOpenIddictServerHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictServerEndpointType.Registration);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the request is not a registration management request.
+    /// </summary>
+    public sealed class RequireRegistrationManagementRequest : IOpenIddictServerHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictServerEndpointType.RegistrationManagement);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the
+    /// request is not a registration management read request.
+    /// </summary>
+    public sealed class RequireRegistrationManagementReadRequest : IOpenIddictServerHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictServerEndpointType.RegistrationManagement &&
+                context.Transaction.GetRegistrationManagementOperation() is OpenIddictServerRegistrationManagementOperation.Read);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the
+    /// request is not a registration management update request.
+    /// </summary>
+    public sealed class RequireRegistrationManagementUpdateRequest : IOpenIddictServerHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictServerEndpointType.RegistrationManagement &&
+                context.Transaction.GetRegistrationManagementOperation() is OpenIddictServerRegistrationManagementOperation.Update);
+        }
+    }
+
+    /// <summary>
+    /// Represents a filter that excludes the associated handlers if the
+    /// request is not a registration management delete request.
+    /// </summary>
+    public sealed class RequireRegistrationManagementDeleteRequest : IOpenIddictServerHandlerFilter<BaseContext>
+    {
+        /// <inheritdoc/>
+        public ValueTask<bool> IsActiveAsync(BaseContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            return new(context.EndpointType is OpenIddictServerEndpointType.RegistrationManagement &&
+                context.Transaction.GetRegistrationManagementOperation() is OpenIddictServerRegistrationManagementOperation.Delete);
+        }
+    }
+
+    /// <summary>
     /// Represents a filter that excludes the associated handlers if the request is not a revocation request.
     /// </summary>
     public sealed class RequireRevocationRequest : IOpenIddictServerHandlerFilter<BaseContext>
