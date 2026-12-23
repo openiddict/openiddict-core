@@ -570,6 +570,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
                 await (from authorization in context.Set<TAuthorization>().Include(static authorization => authorization.Tokens)
                        where authorization.CreationDate < date
                        where authorization.Status != Statuses.Valid || authorization.Type == AuthorizationTypes.AdHoc
+                       where !authorization.Sessions.Any()
                        where !authorization.Tokens.Any()
                        orderby authorization.Id
                        select authorization).Take(1_000).ToListAsync(cancellationToken);
