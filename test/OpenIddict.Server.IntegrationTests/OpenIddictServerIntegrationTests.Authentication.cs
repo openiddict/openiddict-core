@@ -1114,14 +1114,19 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.Equal(SR.FormatID8000(SR.ID2190), response.ErrorUri);
     }
 
-    [Fact]
-    public async Task ValidateAuthorizationRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified()
+    [Theory]
+    [InlineData("urn:registered_resource", "urn:registered_resource")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/path", "https://fabrikam.com/path")]
+    public async Task ValidateAuthorizationRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified(string registered, string requested)
     {
         // Arrange
         await using var server = await CreateServerAsync(options =>
         {
             options.EnableDegradedMode();
-            options.RegisterResources("urn:registered_resource");
+            options.RegisterResources(registered);
 
             options.AddEventHandler<HandleAuthorizationRequestContext>(builder =>
                 builder.UseInlineHandler(context =>
@@ -1141,7 +1146,7 @@ public abstract partial class OpenIddictServerIntegrationTests
             ClientId = "Fabrikam",
             Nonce = "n-0S6_WzA2Mj",
             RedirectUri = "http://www.fabrikam.com/path",
-            Resources = ["urn:registered_resource"],
+            Resources = [requested],
             ResponseType = ResponseTypes.Token
         });
 
@@ -4028,14 +4033,19 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.Equal(SR.FormatID8000(SR.ID2190), response.ErrorUri);
     }
 
-    [Fact]
-    public async Task ValidatePushedAuthorizationRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified()
+    [Theory]
+    [InlineData("urn:registered_resource", "urn:registered_resource")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/path", "https://fabrikam.com/path")]
+    public async Task ValidatePushedAuthorizationRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified(string registered, string requested)
     {
         // Arrange
         await using var server = await CreateServerAsync(options =>
         {
             options.EnableDegradedMode();
-            options.RegisterResources("urn:registered_resource");
+            options.RegisterResources(registered);
         });
 
         await using var client = await server.CreateClientAsync();
@@ -4046,7 +4056,7 @@ public abstract partial class OpenIddictServerIntegrationTests
             ClientId = "Fabrikam",
             Nonce = "n-0S6_WzA2Mj",
             RedirectUri = "http://www.fabrikam.com/path",
-            Resources = ["urn:registered_resource"],
+            Resources = [requested],
             ResponseType = ResponseTypes.Token
         });
 

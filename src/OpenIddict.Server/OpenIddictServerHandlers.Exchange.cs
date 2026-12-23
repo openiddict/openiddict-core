@@ -1121,8 +1121,13 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If all the specified resources are registered in the options, avoid making a database lookup.
+                //
+                // Note: System.Uri automatically appends a trailing slash to the absolute representation of URIs
+                // that don't have a path (e.g https://fabrikam.com). To ensure the resource can be specified in
+                // requests exactly as it was registered, the original representation is also considered valid.
                 var resources = context.Request.GetResources().ToHashSet(StringComparer.Ordinal);
                 resources.ExceptWith(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
+                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.OriginalString));
 
                 // Note: the remaining resources are only checked if the degraded mode was not enabled,
                 // as this requires using the resource manager, which is never used with the degraded mode,
