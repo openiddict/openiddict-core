@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
@@ -191,6 +191,74 @@ public class OpenIddictValidationConfigurationTests
 
         // Assert
         Assert.Contains(SR.GetResourceString(SR.ID0137), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/relative")]
+    [InlineData("https://api.contoso.com/#fragment")]
+    public void Validate_ReturnsAnErrorWhenResourceIsInvalid(string resource)
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.Resource = new Uri(resource, UriKind.RelativeOrAbsolute);
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0537), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenResourceIsValid()
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.Resource = new Uri("https://api.contoso.com/resource?query=value");
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0537), result.Failures ?? [], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_ReturnsAnErrorWhenEndpointUrisAreNotUniqueAcrossEndpoints()
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.JsonWebKeySetEndpointUris.Add(new Uri("/.well-known/endpoint", UriKind.Relative));
+        options.ProtectedResourceMetadataEndpointUris.Add(new Uri("/.well-known/endpoint", UriKind.Relative));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.Contains(SR.GetResourceString(SR.ID0285), result.Failures!, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DoesNotReturnAnErrorWhenEndpointUrisAreUniqueAcrossEndpoints()
+    {
+        // Arrange
+        var configuration = new OpenIddictValidationConfiguration(new ServiceCollection().BuildServiceProvider());
+        var options = CreateBaseOptions();
+
+        options.JsonWebKeySetEndpointUris.Add(new Uri("/.well-known/jwks", UriKind.Relative));
+        options.ProtectedResourceMetadataEndpointUris.Add(new Uri("/.well-known/oauth-protected-resource", UriKind.Relative));
+
+        // Act
+        var result = configuration.Validate(name: null, options);
+
+        // Assert
+        Assert.DoesNotContain(SR.GetResourceString(SR.ID0285), result.Failures ?? [], StringComparer.Ordinal);
     }
 
     [Fact]

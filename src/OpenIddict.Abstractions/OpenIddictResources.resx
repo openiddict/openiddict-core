@@ -1831,6 +1831,28 @@ To use a custom policy relying on the system store, set 'OpenIddictServerOptions
   <data name="ID0536" xml:space="preserve">
     <value>Multiple client registrations match the issuer and audiences of the backchannel logout token. Ensure that each logout token identifies a single client registration.</value>
   </data>
+  <data name="ID0537" xml:space="preserve">
+    <value>The resource identifier must be a valid absolute URI and cannot contain a fragment.</value>
+  </data>
+  <data name="ID0538" xml:space="preserve">
+    <value>The protected resource metadata request was not correctly extracted.
+To extract protected resource metadata requests, create a class implementing 'IOpenIddictValidationHandler&lt;ExtractProtectedResourceMetadataRequestContext&gt;' and register it using 'services.AddOpenIddict().AddValidation().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0539" xml:space="preserve">
+    <value>The protected resource metadata response was not correctly applied.
+To apply protected resource metadata responses, create a class implementing 'IOpenIddictValidationHandler&lt;ApplyProtectedResourceMetadataResponseContext&gt;' and register it using 'services.AddOpenIddict().AddValidation().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0540" xml:space="preserve">
+    <value>The JSON Web Key Set request was not correctly extracted.
+To extract JSON Web Key Set requests, create a class implementing 'IOpenIddictValidationHandler&lt;ExtractJsonWebKeySetRequestContext&gt;' and register it using 'services.AddOpenIddict().AddValidation().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0541" xml:space="preserve">
+    <value>The JSON Web Key Set response was not correctly applied.
+To apply JSON Web Key Set responses, create a class implementing 'IOpenIddictValidationHandler&lt;ApplyJsonWebKeySetResponseContext&gt;' and register it using 'services.AddOpenIddict().AddValidation().AddEventHandler()'.</value>
+  </data>
+  <data name="ID0542" xml:space="preserve">
+    <value>The resource identifier cannot be retrieved from the validation options or inferred from the current request or is not a valid value.</value>
+  </data>
   <data name="ID2000" xml:space="preserve">
     <value>The security token is missing.</value>
   </data>
@@ -3404,6 +3426,21 @@ This may indicate that the hashed entry is corrupted or malformed.</value>
   </data>
   <data name="ID6316" xml:space="preserve">
     <value>The session '{SessionId}' for client '{ClientId}' was ignored for backchannel logout because no backchannel logout URI was configured.</value>
+  </data>
+  <data name="ID6317" xml:space="preserve">
+    <value>The request URI matched a validation endpoint: {Endpoint}.</value>
+  </data>
+  <data name="ID6318" xml:space="preserve">
+    <value>The protected resource metadata request was successfully extracted: {Request}.</value>
+  </data>
+  <data name="ID6319" xml:space="preserve">
+    <value>The protected resource metadata request was successfully validated.</value>
+  </data>
+  <data name="ID6320" xml:space="preserve">
+    <value>An unsupported encryption key of type '{Type}' was ignored and excluded from the key set. Only RSA asymmetric security keys can be exposed via the JSON Web Key Set endpoint.</value>
+  </data>
+  <data name="ID6321" xml:space="preserve">
+    <value>An encryption key of type '{Type}' was ignored because its RSA public parameters couldn't be extracted.</value>
   </data>
   <data name="ID8000" xml:space="preserve">
     <value>https://documentation.openiddict.com/errors/{0}</value>

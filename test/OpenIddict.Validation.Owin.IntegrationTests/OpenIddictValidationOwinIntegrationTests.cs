@@ -29,6 +29,92 @@ public class OpenIddictValidationOwinIntegrationTests : OpenIddictValidationInte
     }
 
     [Fact]
+    public async Task HandleProtectedResourceMetadataRequest_DisabledBearerMethodsAreNotReturned()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseOwin()
+                   .DisableAccessTokenExtractionFromBodyForm()
+                   .DisableAccessTokenExtractionFromQueryString();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Equal([BearerMethods.Header], (ImmutableArray<string?>?) response[Metadata.BearerMethodsSupported]);
+    }
+
+    [Theory]
+    [InlineData("/.well-known/jwks")]
+    [InlineData("/.well-known/oauth-protected-resource")]
+    public async Task ProcessRequest_RejectsInsecureHttpRequests(string uri)
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetJsonWebKeySetEndpointUris("/.well-known/jwks")
+                   .SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseOwin()
+                   .Configure(options => options.DisableTransportSecurityRequirement = false);
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.GetAsync(uri);
+
+        // Assert
+        Assert.Equal(Errors.InvalidRequest, response.Error);
+        Assert.Equal(SR.GetResourceString(SR.ID2083), response.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2083), response.ErrorUri);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIsIndentedByDefault()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.Contains("\n", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProcessJsonResponse_JsonResponseIndentationCanBeSuppressed()
+    {
+        // Arrange
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.SetProtectedResourceMetadataEndpointUris("/.well-known/oauth-protected-resource");
+
+            options.UseOwin().SuppressJsonResponseIndentation();
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        // Act
+        var response = await client.HttpClient.GetStringAsync("/.well-known/oauth-protected-resource");
+
+        // Assert
+        Assert.DoesNotContain("\n", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ProcessAuthentication_CreationDateIsMappedToIssuedUtc()
     {
         // Arrange
@@ -117,7 +203,9 @@ public class OpenIddictValidationOwinIntegrationTests : OpenIddictValidationInte
         services.AddOpenIddict()
             .AddValidation(options =>
             {
-                options.UseOwin();
+                // Note: the TestServer used by the integration tests doesn't support HTTPS.
+                options.UseOwin()
+                       .DisableTransportSecurityRequirement();
 
                 configuration?.Invoke(options);
             });

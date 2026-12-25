@@ -57,6 +57,14 @@ public sealed class OpenIddictValidationAspNetCoreBuilder
     }
 
     /// <summary>
+    /// Disables the transport security requirement (HTTPS) enforced for the
+    /// endpoints handled by the OpenIddict validation stack.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictValidationAspNetCoreBuilder"/> instance.</returns>
+    public OpenIddictValidationAspNetCoreBuilder DisableTransportSecurityRequirement()
+        => Configure(options => options.DisableTransportSecurityRequirement = true);
+
+    /// <summary>
     /// Prevents OpenIddict from extracting access tokens from the standard "Authorization" header.
     /// </summary>
     /// <remarks>
@@ -91,6 +99,13 @@ public sealed class OpenIddictValidationAspNetCoreBuilder
 
         return Configure(options => options.Realm = realm);
     }
+
+    /// <summary>
+    /// Suppresses indentation for the JSON responses returned by the ASP.NET Core host.
+    /// </summary>
+    /// <returns>The <see cref="OpenIddictValidationAspNetCoreBuilder"/> instance.</returns>
+    public OpenIddictValidationAspNetCoreBuilder SuppressJsonResponseIndentation()
+        => Configure(options => options.SuppressJsonResponseIndentation = true);
 
     /// <inheritdoc/>
     [EditorBrowsable(EditorBrowsableState.Never)]

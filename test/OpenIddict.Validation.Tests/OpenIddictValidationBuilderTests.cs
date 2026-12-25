@@ -827,6 +827,50 @@ public class OpenIddictValidationBuilderTests
     }
 
     [Fact]
+    public void RegisterScopes_ThrowsAnExceptionForNullScopes()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.RegisterScopes(scopes: null!));
+        Assert.Equal("scopes", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void RegisterScopes_ThrowsAnExceptionForNullOrEmptyScope(string? scope)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.RegisterScopes(scope!));
+        Assert.Equal("scopes", exception.ParamName);
+        Assert.StartsWith(SR.FormatID0457("scopes"), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RegisterScopes_ScopesAreAdded()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.RegisterScopes("custom_scope_1", "custom_scope_2");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Contains("custom_scope_1", options.Scopes);
+        Assert.Contains("custom_scope_2", options.Scopes);
+    }
+
+    [Fact]
     public void SetClientAssertionLifetime_ClientAssertionLifetimeCanBeSetToNull()
     {
         // Arrange
@@ -1062,6 +1106,279 @@ public class OpenIddictValidationBuilderTests
 
         // Assert
         Assert.Equal(new Uri("https://www.fabrikam.com/"), options.Issuer);
+    }
+
+    [Fact]
+    public void SetJsonWebKeySetEndpointUris_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetJsonWebKeySetEndpointUris(uris: (null as Uri[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetJsonWebKeySetEndpointUris_String_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetJsonWebKeySetEndpointUris(uris: (null as string[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    public void SetJsonWebKeySetEndpointUris_ThrowsExceptionForMalformedUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetJsonWebKeySetEndpointUris(new Uri(uri)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.GetResourceString(SR.ID0072), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("~/path")]
+    public void SetJsonWebKeySetEndpointUris_ThrowsExceptionForInvalidRelativeUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetJsonWebKeySetEndpointUris(new Uri(uri, UriKind.RelativeOrAbsolute)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.FormatID0081("~"), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SetJsonWebKeySetEndpointUris_ClearsUris()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetJsonWebKeySetEndpointUris("/endpoint");
+        builder.SetJsonWebKeySetEndpointUris(Array.Empty<Uri>());
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.JsonWebKeySetEndpointUris);
+    }
+
+    [Fact]
+    public void SetJsonWebKeySetEndpointUris_AddsUri()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetJsonWebKeySetEndpointUris("http://localhost/endpoint-path");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Contains(new Uri("http://localhost/endpoint-path"), options.JsonWebKeySetEndpointUris);
+    }
+
+    [Fact]
+    public void SetJsonWebKeySetEndpointUris_IsDisabledByDefault()
+    {
+        // Arrange
+        var services = CreateServices();
+        CreateBuilder(services);
+
+        // Act
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.JsonWebKeySetEndpointUris);
+    }
+
+    [Fact]
+    public void SetProtectedResourceMetadataEndpointUris_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetProtectedResourceMetadataEndpointUris(uris: (null as Uri[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetProtectedResourceMetadataEndpointUris_String_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetProtectedResourceMetadataEndpointUris(uris: (null as string[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    public void SetProtectedResourceMetadataEndpointUris_ThrowsExceptionForMalformedUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetProtectedResourceMetadataEndpointUris(new Uri(uri)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.GetResourceString(SR.ID0072), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("~/path")]
+    public void SetProtectedResourceMetadataEndpointUris_ThrowsExceptionForInvalidRelativeUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetProtectedResourceMetadataEndpointUris(new Uri(uri, UriKind.RelativeOrAbsolute)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.FormatID0081("~"), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SetProtectedResourceMetadataEndpointUris_ClearsUris()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetProtectedResourceMetadataEndpointUris("/endpoint");
+        builder.SetProtectedResourceMetadataEndpointUris(Array.Empty<Uri>());
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.ProtectedResourceMetadataEndpointUris);
+    }
+
+    [Fact]
+    public void SetProtectedResourceMetadataEndpointUris_AddsUri()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetProtectedResourceMetadataEndpointUris("http://localhost/endpoint-path");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Contains(new Uri("http://localhost/endpoint-path"), options.ProtectedResourceMetadataEndpointUris);
+    }
+
+    [Fact]
+    public void SetProtectedResourceMetadataEndpointUris_IsDisabledByDefault()
+    {
+        // Arrange
+        var services = CreateServices();
+        CreateBuilder(services);
+
+        // Act
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.ProtectedResourceMetadataEndpointUris);
+    }
+
+    [Fact]
+    public void SetResource_Uri_ThrowsAnExceptionForNullResource()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetResource(uri: (null as Uri)!));
+        Assert.Equal("uri", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void SetResource_String_ThrowsAnExceptionForNullOrEmptyResource(string? uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.ThrowsAny<ArgumentException>(() => builder.SetResource(uri!));
+        Assert.Equal("uri", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    [InlineData("relative/path")]
+    [InlineData("https://api.contoso.com/#fragment")]
+    public void SetResource_String_ThrowsAnExceptionForInvalidResource(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetResource(uri));
+        Assert.Equal("uri", exception.ParamName);
+        Assert.StartsWith(SR.GetResourceString(SR.ID0537), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SetResource_Uri_ResourceIsSet()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+        var uri = new Uri("https://api.fabrikam.com/");
+
+        // Act
+        builder.SetResource(uri);
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Equal(uri, options.Resource);
+    }
+
+    [Fact]
+    public void SetResource_String_ResourceIsSet()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetResource("https://api.fabrikam.com/");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Equal(new Uri("https://api.fabrikam.com/"), options.Resource);
     }
 
     [Fact]

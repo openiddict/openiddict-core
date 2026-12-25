@@ -43,8 +43,10 @@ public static class OpenIddictValidationExtensions
         builder.Services.TryAddSingleton<RequireAuthorizationIdResolved>();
         builder.Services.TryAddSingleton<RequireClientAssertionGenerated>();
         builder.Services.TryAddSingleton<RequireIntrospectionRequest>();
+        builder.Services.TryAddSingleton<RequireJsonWebKeySetRequest>();
         builder.Services.TryAddSingleton<RequireJsonWebTokenFormat>();
         builder.Services.TryAddSingleton<RequireLocalValidation>();
+        builder.Services.TryAddSingleton<RequireProtectedResourceMetadataRequest>();
         builder.Services.TryAddSingleton<RequireSessionEntryValidationEnabled>();
         builder.Services.TryAddSingleton<RequireSessionIdResolved>();
         builder.Services.TryAddSingleton<RequireTokenAudienceValidationEnabled>();
