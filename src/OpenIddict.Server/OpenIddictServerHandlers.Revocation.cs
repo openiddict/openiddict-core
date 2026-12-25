@@ -677,6 +677,13 @@ public static partial class OpenIddictServerHandlers
                     return;
                 }
 
+                // Preserve the status of tokens already marked as redeemed:
+                // it must not be replaced by the revoked status.
+                if (await manager.HasStatusAsync(token, Statuses.Redeemed, context.CancellationToken))
+                {
+                    return;
+                }
+
                 // Try to revoke the token. If an error occurs, return an error.
                 if (!await manager.TryRevokeAsync(token, context.CancellationToken))
                 {
