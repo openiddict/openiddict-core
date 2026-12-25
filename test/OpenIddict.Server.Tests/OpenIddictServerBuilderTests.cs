@@ -2729,6 +2729,174 @@ public class OpenIddictServerBuilderTests
     }
 
     [Fact]
+    public void SetRegistrationEndpointUris_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetRegistrationEndpointUris(uris: (null as Uri[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRegistrationEndpointUris_Strings_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetRegistrationEndpointUris(uris: (null as string[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    public void SetRegistrationEndpointUris_ThrowsExceptionForMalformedUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetRegistrationEndpointUris(new Uri(uri)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.GetResourceString(SR.ID0072), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("~/path")]
+    public void SetRegistrationEndpointUris_ThrowsExceptionForInvalidRelativeUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetRegistrationEndpointUris(new Uri(uri, UriKind.RelativeOrAbsolute)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.FormatID0081("~"), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SetRegistrationEndpointUris_ClearsUris()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetRegistrationEndpointUris(Array.Empty<Uri>());
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.RegistrationEndpointUris);
+    }
+
+    [Fact]
+    public void SetRegistrationEndpointUris_AddsUri()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetRegistrationEndpointUris("http://localhost/endpoint-path");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Contains(new Uri("http://localhost/endpoint-path"), options.RegistrationEndpointUris);
+    }
+
+    [Fact]
+    public void SetRegistrationManagementEndpointUris_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetRegistrationManagementEndpointUris(uris: (null as Uri[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Fact]
+    public void SetRegistrationManagementEndpointUris_Strings_ThrowsExceptionWhenUrisIsNull()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentNullException>(() => builder.SetRegistrationManagementEndpointUris(uris: (null as string[])!));
+        Assert.Equal("uris", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\")]
+    public void SetRegistrationManagementEndpointUris_ThrowsExceptionForMalformedUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetRegistrationManagementEndpointUris(new Uri(uri)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.GetResourceString(SR.ID0072), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("~/path")]
+    public void SetRegistrationManagementEndpointUris_ThrowsExceptionForInvalidRelativeUri(string uri)
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => builder.SetRegistrationManagementEndpointUris(new Uri(uri, UriKind.RelativeOrAbsolute)));
+        Assert.Equal("uris", exception.ParamName);
+        Assert.Contains(SR.FormatID0081("~"), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SetRegistrationManagementEndpointUris_ClearsUris()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetRegistrationManagementEndpointUris(Array.Empty<Uri>());
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Empty(options.RegistrationManagementEndpointUris);
+    }
+
+    [Fact]
+    public void SetRegistrationManagementEndpointUris_AddsUri()
+    {
+        // Arrange
+        var services = CreateServices();
+        var builder = CreateBuilder(services);
+
+        // Act
+        builder.SetRegistrationManagementEndpointUris("http://localhost/endpoint-path");
+
+        var options = GetOptions(services);
+
+        // Assert
+        Assert.Contains(new Uri("http://localhost/endpoint-path"), options.RegistrationManagementEndpointUris);
+    }
+
+    [Fact]
     public void SetRevocationEndpointUris_ThrowsExceptionWhenUrisIsNull()
     {
         // Arrange

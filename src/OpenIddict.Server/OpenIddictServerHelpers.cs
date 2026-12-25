@@ -59,4 +59,31 @@ public static class OpenIddictServerHelpers
 
         return transaction;
     }
+
+    /// <summary>
+    /// Retrieves the registration management operation attached to the server transaction.
+    /// </summary>
+    /// <param name="transaction">The server transaction.</param>
+    /// <returns>The registration management operation.</returns>
+    internal static OpenIddictServerRegistrationManagementOperation GetRegistrationManagementOperation(
+        this OpenIddictServerTransaction transaction)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+
+        return transaction.Properties.TryGetValue(typeof(OpenIddictServerRegistrationManagementOperation).FullName!, out var value) &&
+            value is OpenIddictServerRegistrationManagementOperation operation ? operation : OpenIddictServerRegistrationManagementOperation.Unknown;
+    }
+
+    /// <summary>
+    /// Attaches the registration management operation to the server transaction.
+    /// </summary>
+    /// <param name="transaction">The server transaction.</param>
+    /// <param name="operation">The registration management operation.</param>
+    internal static void SetRegistrationManagementOperation(
+        this OpenIddictServerTransaction transaction, OpenIddictServerRegistrationManagementOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+
+        transaction.Properties[typeof(OpenIddictServerRegistrationManagementOperation).FullName!] = operation;
+    }
 }
