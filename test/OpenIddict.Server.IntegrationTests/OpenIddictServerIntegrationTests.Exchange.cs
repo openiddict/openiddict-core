@@ -2312,14 +2312,19 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.Equal(SR.FormatID8000(SR.ID2190), response.ErrorUri);
     }
 
-    [Fact]
-    public async Task ValidateTokenRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified()
+    [Theory]
+    [InlineData("urn:registered_resource", "urn:registered_resource")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com")]
+    [InlineData("https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/", "https://fabrikam.com/")]
+    [InlineData("https://fabrikam.com/path", "https://fabrikam.com/path")]
+    public async Task ValidateTokenRequest_RequestIsValidatedWhenResourceRegisteredInOptionsIsSpecified(string registered, string requested)
     {
         // Arrange
         await using var server = await CreateServerAsync(options =>
         {
             options.EnableDegradedMode();
-            options.RegisterResources("urn:registered_resource");
+            options.RegisterResources(registered);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
@@ -2345,7 +2350,7 @@ public abstract partial class OpenIddictServerIntegrationTests
         var response = await client.PostAsync("/connect/token", new OpenIddictRequest
         {
             GrantType = GrantTypes.TokenExchange,
-            Resources = ["urn:registered_resource"],
+            Resources = [requested],
             SubjectToken = "8xLOxBtZp8",
             SubjectTokenType = TokenTypeIdentifiers.RefreshToken
         });
