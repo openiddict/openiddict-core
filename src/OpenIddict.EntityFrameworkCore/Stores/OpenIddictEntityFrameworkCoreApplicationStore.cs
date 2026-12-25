@@ -147,15 +147,17 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
                        where token.Application!.Id!.Equals(application.Id)
                        select token).ExecuteDeleteAsync(cancellationToken);
 
+                // Remove all the sessions associated with the application.
+                //
+                // Note: sessions reference authorizations and must be removed first.
+                await (from session in context.Set<TSession>()
+                       where session.Application!.Id!.Equals(application.Id)
+                       select session).ExecuteDeleteAsync(cancellationToken);
+
                 // Remove all the authorizations associated with the application.
                 await (from authorization in context.Set<TAuthorization>()
                        where authorization.Application!.Id!.Equals(application.Id)
                        select authorization).ExecuteDeleteAsync(cancellationToken);
-
-                // Remove all the sessions associated with the application.
-                await (from session in context.Set<TSession>()
-                       where session.Application!.Id!.Equals(application.Id)
-                       select session).ExecuteDeleteAsync(cancellationToken);
 
                 // Note: calling DbContext.SaveChangesAsync() is not necessary
                 // with bulk delete operations as they are executed immediately.

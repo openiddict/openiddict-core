@@ -146,6 +146,16 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                        where token.Authorization!.Id!.Equals(authorization.Id)
                        select token).ExecuteDeleteAsync(cancellationToken);
 
+                // Remove all the tokens attached to the sessions associated with the authorization.
+                await (from token in context.Set<TToken>()
+                       where token.Session!.Authorization!.Id!.Equals(authorization.Id)
+                       select token).ExecuteDeleteAsync(cancellationToken);
+
+                // Remove all the sessions associated with the authorization.
+                await (from session in context.Set<TSession>()
+                       where session.Authorization!.Id!.Equals(authorization.Id)
+                       select session).ExecuteDeleteAsync(cancellationToken);
+
                 // Note: calling DbContext.SaveChangesAsync() is not necessary
                 // with bulk delete operations as they are executed immediately.
 
@@ -543,6 +553,7 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                         (from authorization in context.Set<TAuthorization>()
                          where authorization.CreationDate < date
                          where authorization.Status != Statuses.Valid || authorization.Type == AuthorizationTypes.AdHoc
+                         where !authorization.Sessions.Any()
                          where !authorization.Tokens.Any()
                          orderby authorization.Id
                          select authorization).Take(1_000).ExecuteDeleteAsync(cancellationToken);
@@ -588,6 +599,7 @@ public class OpenIddictEntityFrameworkCoreAuthorizationStore<
                             .AsTracking()
                          where authorization.CreationDate < date
                          where authorization.Status != Statuses.Valid || authorization.Type == AuthorizationTypes.AdHoc
+                         where !authorization.Sessions.Any()
                          where !authorization.Tokens.Any()
                          orderby authorization.Id
                          select authorization).Take(1_000).ToListAsync(cancellationToken);
