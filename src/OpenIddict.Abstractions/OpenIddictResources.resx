@@ -3405,6 +3405,9 @@ This may indicate that the hashed entry is corrupted or malformed.</value>
   <data name="ID6316" xml:space="preserve">
     <value>The session '{SessionId}' for client '{ClientId}' was ignored for backchannel logout because no backchannel logout URI was configured.</value>
   </data>
+  <data name="ID6317" xml:space="preserve">
+    <value>The access token resources will be limited to the resources requested by the client application: {Resources}.</value>
+  </data>
   <data name="ID8000" xml:space="preserve">
     <value>https://documentation.openiddict.com/errors/{0}</value>
   </data>

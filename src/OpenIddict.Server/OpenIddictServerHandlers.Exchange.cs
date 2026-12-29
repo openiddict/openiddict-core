@@ -45,7 +45,6 @@ public static partial class OpenIddictServerHandlers
             ValidateTokenExchangeParameters.Descriptor,
             ValidateResourceOwnerCredentialsParameters.Descriptor,
             ValidateProofKeyForCodeExchangeParameters.Descriptor,
-            ValidateScopeParameter.Descriptor,
             ValidateAudienceParameter.Descriptor,
             ValidateResourceParameter.Descriptor,
             ValidateScopes.Descriptor,
@@ -62,6 +61,7 @@ public static partial class OpenIddictServerHandlers
             ValidateRedirectUri.Descriptor,
             ValidateCodeVerifier.Descriptor,
             ValidateGrantedScopes.Descriptor,
+            ValidateGrantedResources.Descriptor,
 
             /*
              * Token request handling:
@@ -858,50 +858,6 @@ public static partial class OpenIddictServerHandlers
         }
 
         /// <summary>
-        /// Contains the logic responsible for rejecting token requests that specify an invalid scope parameter.
-        /// </summary>
-        public sealed class ValidateScopeParameter : IOpenIddictServerHandler<ValidateTokenRequestContext>
-        {
-            /// <summary>
-            /// Gets the default descriptor definition assigned to this handler.
-            /// </summary>
-            public static OpenIddictServerHandlerDescriptor Descriptor { get; }
-                = OpenIddictServerHandlerDescriptor.CreateBuilder<ValidateTokenRequestContext>()
-                    .UseSingletonHandler<ValidateScopeParameter>()
-                    .SetOrder(ValidateResourceOwnerCredentialsParameters.Descriptor.Order + 1_000)
-                    .SetType(OpenIddictServerHandlerType.BuiltIn)
-                    .Build();
-
-            /// <inheritdoc/>
-            public ValueTask HandleAsync(ValidateTokenRequestContext context)
-            {
-                ArgumentNullException.ThrowIfNull(context);
-
-                // Reject authorization code and device authorization code requests that contain a "scope" parameter.
-                //
-                // Note: using the "scope" parameter with grant_type=refresh_token is deliberately allowed
-                // by the specification and is typically used to retrieve an access token granting a more
-                // limited access than the scopes initially specified in the authorization request.
-                //
-                // For more information, see https://tools.ietf.org/html/rfc6749#section-6.
-                if (!string.IsNullOrEmpty(context.Request.Scope) && (context.Request.IsAuthorizationCodeGrantType() ||
-                                                                     context.Request.IsDeviceCodeGrantType()))
-                {
-                    context.Logger.LogInformation(6094, SR.GetResourceString(SR.ID6094), Parameters.Scope);
-
-                    context.Reject(
-                        error: Errors.InvalidRequest,
-                        description: SR.FormatID2074(Parameters.Scope),
-                        uri: SR.FormatID8000(SR.ID2074));
-
-                    return ValueTask.CompletedTask;
-                }
-
-                return ValueTask.CompletedTask;
-            }
-        }
-
-        /// <summary>
         /// Contains the logic responsible for rejecting token requests that specify an audience parameter in an invalid context.
         /// </summary>
         public sealed class ValidateAudienceParameter : IOpenIddictServerHandler<ValidateTokenRequestContext>
@@ -912,7 +868,7 @@ public static partial class OpenIddictServerHandlers
             public static OpenIddictServerHandlerDescriptor Descriptor { get; }
                 = OpenIddictServerHandlerDescriptor.CreateBuilder<ValidateTokenRequestContext>()
                     .UseSingletonHandler<ValidateAudienceParameter>()
-                    .SetOrder(ValidateScopeParameter.Descriptor.Order + 1_000)
+                    .SetOrder(ValidateProofKeyForCodeExchangeParameters.Descriptor.Order + 1_000)
                     .SetType(OpenIddictServerHandlerType.BuiltIn)
                     .Build();
 
@@ -2006,8 +1962,8 @@ public static partial class OpenIddictServerHandlers
         }
 
         /// <summary>
-        /// Contains the logic responsible for rejecting refresh token requests that specify scopes
-        /// that were not initially granted by the resource owner during the authorization request.
+        /// Contains the logic responsible for rejecting authorization code, device code and refresh token requests that
+        /// specify scopes that were not initially granted by the resource owner during the authorization request.
         /// </summary>
         public sealed class ValidateGrantedScopes : IOpenIddictServerHandler<ValidateTokenRequestContext>
         {
@@ -2026,17 +1982,29 @@ public static partial class OpenIddictServerHandlers
             {
                 ArgumentNullException.ThrowIfNull(context);
 
-                if (string.IsNullOrEmpty(context.Request.Scope) || !context.Request.IsRefreshTokenGrantType())
+                if (string.IsNullOrEmpty(context.Request.Scope))
                 {
                     return ValueTask.CompletedTask;
                 }
 
-                Debug.Assert(context.RefreshTokenPrincipal is { Identity: ClaimsIdentity }, SR.GetResourceString(SR.ID4006));
+                var principal = context.Request.GrantType switch
+                {
+                    GrantTypes.AuthorizationCode => context.AuthorizationCodePrincipal,
+                    GrantTypes.DeviceCode        => context.DeviceCodePrincipal,
+                    GrantTypes.RefreshToken      => context.RefreshTokenPrincipal,
+
+                    _ => null
+                };
+
+                if (principal is null)
+                {
+                    return ValueTask.CompletedTask;
+                }
 
                 // When an explicit scope parameter has been included in the token request
                 // but was missing from the initial request, the request MUST be rejected.
                 // See http://tools.ietf.org/html/rfc6749#section-6 for more information.
-                var scopes = context.RefreshTokenPrincipal.GetScopes().ToHashSet(StringComparer.Ordinal);
+                var scopes = principal.GetScopes().ToHashSet(StringComparer.Ordinal);
                 if (scopes.Count is 0)
                 {
                     context.Logger.LogInformation(6094, SR.GetResourceString(SR.ID6094), Parameters.Scope);
@@ -2056,6 +2024,75 @@ public static partial class OpenIddictServerHandlers
                     context.Reject(
                         error: Errors.InvalidGrant,
                         description: SR.FormatID2052(Parameters.Scope),
+                        uri: SR.FormatID8000(SR.ID2052));
+
+                    return ValueTask.CompletedTask;
+                }
+
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        /// <summary>
+        /// Contains the logic responsible for rejecting authorization code, device code and refresh token requests that
+        /// specify resources that were not initially granted by the resource owner during the authorization request.
+        /// </summary>
+        public sealed class ValidateGrantedResources : IOpenIddictServerHandler<ValidateTokenRequestContext>
+        {
+            /// <summary>
+            /// Gets the default descriptor definition assigned to this handler.
+            /// </summary>
+            public static OpenIddictServerHandlerDescriptor Descriptor { get; }
+                = OpenIddictServerHandlerDescriptor.CreateBuilder<ValidateTokenRequestContext>()
+                    .UseSingletonHandler<ValidateGrantedResources>()
+                    .SetOrder(ValidateCodeVerifier.Descriptor.Order + 1_000)
+                    .SetType(OpenIddictServerHandlerType.BuiltIn)
+                    .Build();
+
+            /// <inheritdoc/>
+            public ValueTask HandleAsync(ValidateTokenRequestContext context)
+            {
+                ArgumentNullException.ThrowIfNull(context);
+
+                if (context.Request.GetResources() is { IsDefaultOrEmpty: true })
+                {
+                    return ValueTask.CompletedTask;
+                }
+
+                var principal = context.Request.GrantType switch
+                {
+                    GrantTypes.AuthorizationCode => context.AuthorizationCodePrincipal,
+                    GrantTypes.DeviceCode        => context.DeviceCodePrincipal,
+                    GrantTypes.RefreshToken      => context.RefreshTokenPrincipal,
+
+                    _ => null
+                };
+
+                if (principal is null)
+                {
+                    return ValueTask.CompletedTask;
+                }
+
+                var resources = principal.GetResources().ToHashSet(StringComparer.Ordinal);
+                if (resources.Count is 0)
+                {
+                    context.Logger.LogInformation(6094, SR.GetResourceString(SR.ID6094), Parameters.Resource);
+
+                    context.Reject(
+                        error: Errors.InvalidTarget,
+                        description: SR.FormatID2074(Parameters.Resource),
+                        uri: SR.FormatID8000(SR.ID2074));
+
+                    return ValueTask.CompletedTask;
+                }
+
+                if (!resources.IsSupersetOf(context.Request.GetResources()))
+                {
+                    context.Logger.LogInformation(6095, SR.GetResourceString(SR.ID6095), Parameters.Resource);
+
+                    context.Reject(
+                        error: Errors.InvalidTarget,
+                        description: SR.FormatID2052(Parameters.Resource),
                         uri: SR.FormatID8000(SR.ID2052));
 
                     return ValueTask.CompletedTask;

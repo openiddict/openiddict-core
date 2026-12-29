@@ -3899,25 +3899,49 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.NotNull(response.DeviceCode);
     }
 
-    [Fact]
-    public async Task ProcessSignIn_ScopesCanBeOverriddenForRefreshTokenRequests()
+    [Theory]
+    [InlineData(GrantTypes.AuthorizationCode)]
+    [InlineData(GrantTypes.DeviceCode)]
+    [InlineData(GrantTypes.RefreshToken)]
+    public async Task ProcessSignIn_ScopesAndResourcesCanBeOverriddenForAuthorizationCodeDeviceCodeAndRefreshTokenRequests(string type)
     {
         // Arrange
+        var token = type switch
+        {
+            GrantTypes.AuthorizationCode => "SplxlOBeZQQYbYS6WxSbIA",
+            GrantTypes.DeviceCode        => "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+            GrantTypes.RefreshToken      => "8xLOxBtZp8",
+
+            _ => throw new InvalidOperationException()
+        };
+
+        var tokenType = type switch
+        {
+            GrantTypes.AuthorizationCode => TokenTypeIdentifiers.Private.AuthorizationCode,
+            GrantTypes.DeviceCode        => TokenTypeIdentifiers.Private.DeviceCode,
+            GrantTypes.RefreshToken      => TokenTypeIdentifiers.RefreshToken,
+
+            _ => throw new InvalidOperationException()
+        };
+
         await using var server = await CreateServerAsync(options =>
         {
             options.EnableDegradedMode();
+            options.RegisterResources("urn:contoso", "urn:fabrikam");
             options.RegisterScopes(Scopes.Profile);
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
                 builder.UseInlineHandler(context =>
                 {
-                    Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal(token, context.Token);
+                    Assert.Equal([tokenType], context.ValidTokenTypes);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
-                        .SetTokenType(TokenTypeIdentifiers.RefreshToken)
+                        .SetTokenType(tokenType)
+                        .SetPresenters("Fabrikam")
                         .SetScopes(Scopes.Profile, Scopes.OfflineAccess)
+                        .SetResources("urn:contoso", "urn:fabrikam")
                         .SetClaim(Claims.Subject, "Bob le Bricoleur");
 
                     return ValueTask.CompletedTask;
@@ -3931,6 +3955,8 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal([Scopes.Profile], context.AccessTokenPrincipal!.GetScopes(), StringComparer.Ordinal);
+                    Assert.Equal(["urn:contoso"], context.AccessTokenPrincipal!.GetResources(), StringComparer.Ordinal);
+                    Assert.Equal(["urn:contoso"], context.AccessTokenPrincipal!.GetAudiences(), StringComparer.Ordinal);
 
                     return ValueTask.CompletedTask;
                 });
@@ -3941,13 +3967,37 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var client = await server.CreateClientAsync();
 
-        // Act
-        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
+        var request = type switch
         {
-            GrantType = GrantTypes.RefreshToken,
-            RefreshToken = "8xLOxBtZp8",
-            Scope = Scopes.Profile
-        });
+            GrantTypes.AuthorizationCode => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                Code = token,
+                GrantType = GrantTypes.AuthorizationCode
+            },
+
+            GrantTypes.DeviceCode => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                DeviceCode = token,
+                GrantType = GrantTypes.DeviceCode
+            },
+
+            GrantTypes.RefreshToken => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                GrantType = GrantTypes.RefreshToken,
+                RefreshToken = token
+            },
+
+            _ => throw new InvalidOperationException()
+        };
+
+        request.Scope = Scopes.Profile;
+        request.Resources = ["urn:contoso"];
+
+        // Act
+        var response = await client.PostAsync("/connect/token", request);
 
         // Assert
         Assert.NotNull(response.AccessToken);

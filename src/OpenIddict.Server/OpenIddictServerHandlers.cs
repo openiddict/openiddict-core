@@ -3682,22 +3682,42 @@ public static partial class OpenIddictServerHandlers
                 _ => throw new InvalidOperationException(SR.GetResourceString(SR.ID0496))
             });
 
-            // Set the audiences based on the resource claims stored in the principal.
+            // By default, set the audiences based on the resource claims stored in the principal.
             principal.SetAudiences(context.Principal.GetResources());
 
             // Store the client identifier in the public client_id claim, if available.
             // See https://datatracker.ietf.org/doc/html/rfc9068 for more information.
             principal.SetClaim(Claims.ClientId, context.ClientId);
 
-            // When receiving a grant_type=refresh_token request, determine whether the client application
-            // requests a limited set of scopes and immediately replace the scopes collection if necessary.
-            if (context.EndpointType is OpenIddictServerEndpointType.Token &&
-                context.Request.IsRefreshTokenGrantType() && !string.IsNullOrEmpty(context.Request.Scope))
+            // When receiving an authorization code, device code or refresh token request,
+            // determine whether the client application requests a limited set of scopes
+            // or resources and replaces the granted scopes/resources if necessary.
+            switch (context.EndpointType)
             {
-                var scopes = context.Request.GetScopes();
-                principal.SetScopes(scopes.Intersect(context.Principal.GetScopes(), StringComparer.Ordinal));
+                case OpenIddictServerEndpointType.Token when context.Request.IsAuthorizationCodeGrantType():
+                case OpenIddictServerEndpointType.Token when context.Request.IsDeviceCodeGrantType():
+                case OpenIddictServerEndpointType.Token when context.Request.IsRefreshTokenGrantType():
+                    if (!string.IsNullOrEmpty(context.Request.Scope))
+                    {
+                        ImmutableArray<string> scopes = [.. context.Request.GetScopes()
+                            .Intersect(context.Principal.GetScopes(), StringComparer.Ordinal)];
 
-                context.Logger.LogDebug(6010, SR.GetResourceString(SR.ID6010), scopes);
+                        principal.SetScopes(scopes);
+
+                        context.Logger.LogDebug(6010, SR.GetResourceString(SR.ID6010), scopes);
+                    }
+
+                    if (context.Request.GetResources() is { IsDefaultOrEmpty: false })
+                    {
+                        ImmutableArray<string> resources = [.. context.Request.GetResources()
+                            .Intersect(context.Principal.GetResources(), StringComparer.Ordinal)];
+
+                        principal.SetAudiences(resources);
+                        principal.SetResources(resources);
+
+                        context.Logger.LogDebug(6317, SR.GetResourceString(SR.ID6317), resources);
+                    }
+                    break;
             }
 
             // If certificate-bound access tokens are enabled and a client certificate was used, bind the access

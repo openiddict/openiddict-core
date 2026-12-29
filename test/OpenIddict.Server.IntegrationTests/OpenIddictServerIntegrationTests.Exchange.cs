@@ -515,60 +515,6 @@ public abstract partial class OpenIddictServerIntegrationTests
     }
 
     [Fact]
-    public async Task ValidateTokenRequest_AuthorizationCodeCausesAnErrorWhenScopeIsSent()
-    {
-        // Arrange
-        await using var server = await CreateServerAsync(options =>
-        {
-            options.EnableDegradedMode();
-            options.RegisterScopes(Scopes.Phone, Scopes.Profile);
-        });
-
-        await using var client = await server.CreateClientAsync();
-
-        // Act
-        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
-        {
-            ClientId = "Fabrikam",
-            Code = "SplxlOBeZQQYbYS6WxSbIA",
-            GrantType = GrantTypes.AuthorizationCode,
-            Scope = "profile phone"
-        });
-
-        // Assert
-        Assert.Equal(Errors.InvalidRequest, response.Error);
-        Assert.Equal(SR.FormatID2074(Parameters.Scope), response.ErrorDescription);
-        Assert.Equal(SR.FormatID8000(SR.ID2074), response.ErrorUri);
-    }
-
-    [Fact]
-    public async Task ValidateTokenRequest_DeviceAuthorizationCodeCausesAnErrorWhenScopeIsSent()
-    {
-        // Arrange
-        await using var server = await CreateServerAsync(options =>
-        {
-            options.EnableDegradedMode();
-            options.RegisterScopes(Scopes.Phone, Scopes.Profile);
-        });
-
-        await using var client = await server.CreateClientAsync();
-
-        // Act
-        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
-        {
-            ClientId = "Fabrikam",
-            DeviceCode = "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
-            GrantType = GrantTypes.DeviceCode,
-            Scope = "profile phone"
-        });
-
-        // Assert
-        Assert.Equal(Errors.InvalidRequest, response.Error);
-        Assert.Equal(SR.FormatID2074(Parameters.Scope), response.ErrorDescription);
-        Assert.Equal(SR.FormatID8000(SR.ID2074), response.ErrorUri);
-    }
-
-    [Fact]
     public async Task ValidateTokenRequest_ForbiddenAudienceCausesAnError()
     {
         // Arrange
@@ -1898,27 +1844,70 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.NotNull(response.AccessToken);
     }
 
-    [Fact]
-    public async Task ValidateTokenRequest_RefreshTokenCausesAnErrorWhenScopeIsUnexpected()
+    [Theory]
+    [InlineData(GrantTypes.AuthorizationCode, Parameters.Scope, false)]
+    [InlineData(GrantTypes.AuthorizationCode, Parameters.Scope, true)]
+    [InlineData(GrantTypes.AuthorizationCode, Parameters.Resource, false)]
+    [InlineData(GrantTypes.AuthorizationCode, Parameters.Resource, true)]
+    [InlineData(GrantTypes.DeviceCode, Parameters.Scope, false)]
+    [InlineData(GrantTypes.DeviceCode, Parameters.Scope, true)]
+    [InlineData(GrantTypes.DeviceCode, Parameters.Resource, false)]
+    [InlineData(GrantTypes.DeviceCode, Parameters.Resource, true)]
+    [InlineData(GrantTypes.RefreshToken, Parameters.Scope, false)]
+    [InlineData(GrantTypes.RefreshToken, Parameters.Scope, true)]
+    [InlineData(GrantTypes.RefreshToken, Parameters.Resource, false)]
+    [InlineData(GrantTypes.RefreshToken, Parameters.Resource, true)]
+    public async Task ValidateTokenRequest_RequestedScopesAndResourcesAreRejectedWhenNotGranted(
+        string type, string parameter, bool granted)
     {
         // Arrange
+        var token = type switch
+        {
+            GrantTypes.AuthorizationCode => "SplxlOBeZQQYbYS6WxSbIA",
+            GrantTypes.DeviceCode        => "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+            GrantTypes.RefreshToken      => "8xLOxBtZp8",
+
+            _ => throw new InvalidOperationException()
+        };
+
+        var tokenType = type switch
+        {
+            GrantTypes.AuthorizationCode => TokenTypeIdentifiers.Private.AuthorizationCode,
+            GrantTypes.DeviceCode        => TokenTypeIdentifiers.Private.DeviceCode,
+            GrantTypes.RefreshToken      => TokenTypeIdentifiers.RefreshToken,
+
+            _ => throw new InvalidOperationException()
+        };
+
         await using var server = await CreateServerAsync(options =>
         {
             options.EnableDegradedMode();
             options.RegisterScopes(Scopes.Phone, Scopes.Profile);
+            options.RegisterResources("urn:contoso", "urn:fabrikam");
 
             options.AddEventHandler<ValidateTokenContext>(builder =>
             {
                 builder.UseInlineHandler(context =>
                 {
-                    Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal(token, context.Token);
+                    Assert.Equal([tokenType], context.ValidTokenTypes);
 
-                    context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
-                        .SetTokenType(TokenTypeIdentifiers.RefreshToken)
-                        .SetScopes(Enumerable.Empty<string>())
+                    var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
+                        .SetTokenType(tokenType)
+                        .SetPresenters("Fabrikam")
                         .SetClaim(Claims.Subject, "Bob le Bricoleur");
 
+                    if (parameter is Parameters.Scope && granted)
+                    {
+                        principal.SetScopes(Scopes.Profile);
+                    }
+
+                    if (parameter is Parameters.Resource && granted)
+                    {
+                        principal.SetResources("urn:contoso");
+                    }
+
+                    context.Principal = principal;
                     return ValueTask.CompletedTask;
                 });
 
@@ -1928,62 +1917,47 @@ public abstract partial class OpenIddictServerIntegrationTests
 
         await using var client = await server.CreateClientAsync();
 
-        // Act
-        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
+        var request = type switch
         {
-            GrantType = GrantTypes.RefreshToken,
-            RefreshToken = "8xLOxBtZp8",
-            Scope = "profile phone"
-        });
-
-        // Assert
-        Assert.Equal(Errors.InvalidGrant, response.Error);
-        Assert.Equal(SR.FormatID2074(Parameters.Scope), response.ErrorDescription);
-        Assert.Equal(SR.FormatID8000(SR.ID2074), response.ErrorUri);
-    }
-
-    [Fact]
-    public async Task ValidateTokenRequest_RefreshTokenCausesAnErrorWhenScopeIsInvalid()
-    {
-        // Arrange
-        await using var server = await CreateServerAsync(options =>
-        {
-            options.EnableDegradedMode();
-            options.RegisterScopes(Scopes.Phone, Scopes.Profile);
-
-            options.AddEventHandler<ValidateTokenContext>(builder =>
+            GrantTypes.AuthorizationCode => new OpenIddictRequest
             {
-                builder.UseInlineHandler(context =>
-                {
-                    Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                ClientId = "Fabrikam",
+                Code = token,
+                GrantType = GrantTypes.AuthorizationCode
+            },
 
-                    context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
-                        .SetTokenType(TokenTypeIdentifiers.RefreshToken)
-                        .SetScopes("profile", "email")
-                        .SetClaim(Claims.Subject, "Bob le Bricoleur");
+            GrantTypes.DeviceCode => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                DeviceCode = token,
+                GrantType = GrantTypes.DeviceCode
+            },
 
-                    return ValueTask.CompletedTask;
-                });
+            GrantTypes.RefreshToken => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                GrantType = GrantTypes.RefreshToken,
+                RefreshToken = token
+            },
 
-                builder.SetOrder(ValidateIdentityModelToken.Descriptor.Order - 500);
-            });
-        });
+            _ => throw new InvalidOperationException()
+        };
 
-        await using var client = await server.CreateClientAsync();
+        request.Scope = parameter is Parameters.Scope ? "profile phone" : null;
+        if (parameter is Parameters.Resource)
+        {
+            request.Resources = ["urn:contoso", "urn:fabrikam"];
+        }
 
         // Act
-        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
-        {
-            GrantType = GrantTypes.RefreshToken,
-            RefreshToken = "8xLOxBtZp8",
-            Scope = "profile phone"
-        });
+        var response = await client.PostAsync("/connect/token", request);
 
         // Assert
-        Assert.Equal(Errors.InvalidGrant, response.Error);
-        Assert.Equal(SR.FormatID2052(Parameters.Scope), response.ErrorDescription);
-        Assert.Equal(SR.FormatID8000(SR.ID2052), response.ErrorUri);
+        var name = parameter is Parameters.Scope ? Parameters.Scope : Parameters.Resource;
+
+        Assert.Equal(parameter is Parameters.Resource ? Errors.InvalidTarget : Errors.InvalidGrant, response.Error);
+        Assert.Equal(granted ? SR.FormatID2052(name) : SR.FormatID2074(name), response.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(granted ? SR.ID2052 : SR.ID2074), response.ErrorUri);
     }
 
     [Theory]
