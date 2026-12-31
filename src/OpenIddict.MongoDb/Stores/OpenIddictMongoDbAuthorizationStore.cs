@@ -144,7 +144,7 @@ public class OpenIddictMongoDbAuthorizationStore<
 
         if (query.RequiredScopes is { IsEmpty: false } scopes)
         {
-            authorizations = authorizations.Where(authorization => scopes.All(scope => authorization.Scopes!.Contains(scope)));
+            authorizations = authorizations.Where(authorization => scopes.All(scope => Enumerable.Contains(authorization.Scopes!, scope)));
         }
 
         await foreach (var authorization in authorizations.ToAsyncEnumerable().WithCancellation(cancellationToken))
@@ -270,7 +270,7 @@ public class OpenIddictMongoDbAuthorizationStore<
     {
         ArgumentNullException.ThrowIfNull(authorization);
 
-        return new(authorization.Scopes is { IsDefaultOrEmpty: false } scopes
+        return new(authorization.Scopes is { Count: > 0 } scopes
             ? scopes.ToImmutableHashSet(StringComparer.Ordinal)
             : [with(StringComparer.Ordinal)]);
     }
@@ -527,7 +527,7 @@ public class OpenIddictMongoDbAuthorizationStore<
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(scopes);
 
-        authorization.Scopes = !scopes.IsEmpty ? [.. scopes] : null;
+        authorization.Scopes = !scopes.IsEmpty ? scopes.ToImmutableList() : null;
 
         return ValueTask.CompletedTask;
     }

@@ -4,7 +4,6 @@
  * the license and the contributors participating to this project.
  */
 
-using System.Collections.Immutable;
 using System.Diagnostics;
 
 namespace OpenIddict.MongoDb.Models;
@@ -49,7 +48,7 @@ public class OpenIddictMongoDbAuthorization
     /// Gets or sets the scopes of the authorization.
     /// </summary>
     [BsonElement("scopes"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? Scopes { get; set; }
+    public virtual IReadOnlyList<string>? Scopes { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the status of the authorization.
