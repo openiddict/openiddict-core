@@ -31,7 +31,8 @@ public class OpenIddictMongoDbResource
     /// Gets or sets the localized public descriptions of the resource.
     /// </summary>
     [BsonElement("descriptions"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? Descriptions { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? Descriptions { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets or sets the display name of the resource.
@@ -43,7 +44,8 @@ public class OpenIddictMongoDbResource
     /// Gets or sets the localized display names of the resource.
     /// </summary>
     [BsonElement("display_names"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? DisplayNames { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? DisplayNames { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets or sets the unique identifier of the resource.

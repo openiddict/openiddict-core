@@ -164,7 +164,7 @@ public class OpenIddictMongoDbScopeStore<
             var database = await Context.GetDatabaseAsync(cancellationToken);
             var collection = database.GetCollection<TScope>(Options.CurrentValue.ScopesCollectionName);
 
-            await foreach (var scope in collection.Find(scope => scope.Resources!.Contains(resource)).ToAsyncEnumerable().WithCancellation(cancellationToken))
+            await foreach (var scope in collection.Find(scope => Enumerable.Contains(scope.Resources!, resource)).ToAsyncEnumerable().WithCancellation(cancellationToken))
             {
                 yield return scope;
             }
@@ -262,7 +262,7 @@ public class OpenIddictMongoDbScopeStore<
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        return new(scope.Resources is { IsDefaultOrEmpty: false } resources
+        return new(scope.Resources is { Count: > 0 } resources
             ? resources.ToImmutableHashSet(StringComparer.Ordinal)
             : [with(StringComparer.Ordinal)]);
     }
@@ -426,7 +426,7 @@ public class OpenIddictMongoDbScopeStore<
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(resources);
 
-        scope.Resources = !resources.IsEmpty ? [.. resources] : null;
+        scope.Resources = !resources.IsEmpty ? resources.ToImmutableList() : null;
 
         return ValueTask.CompletedTask;
     }

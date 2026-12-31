@@ -31,7 +31,8 @@ public class OpenIddictMongoDbScope
     /// Gets or sets the localized public descriptions of the scope.
     /// </summary>
     [BsonElement("descriptions"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? Descriptions { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? Descriptions { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets or sets the display name of the scope.
@@ -43,7 +44,8 @@ public class OpenIddictMongoDbScope
     /// Gets or sets the localized display names of the scope.
     /// </summary>
     [BsonElement("display_names"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? DisplayNames { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? DisplayNames { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets or sets the unique identifier of the scope.
@@ -67,5 +69,5 @@ public class OpenIddictMongoDbScope
     /// Gets or sets the resources associated with the scope.
     /// </summary>
     [BsonElement("resources"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? Resources { get; set; }
+    public virtual IReadOnlyList<string>? Resources { get; set; } = [];
 }

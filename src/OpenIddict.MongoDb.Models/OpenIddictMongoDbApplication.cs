@@ -81,7 +81,8 @@ public class OpenIddictMongoDbApplication
     /// Gets or sets the localized display names of the application.
     /// </summary>
     [BsonElement("display_names"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? DisplayNames { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? DisplayNames { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets or sets the unique identifier of the application.
@@ -99,13 +100,13 @@ public class OpenIddictMongoDbApplication
     /// Gets or sets the permissions of the application.
     /// </summary>
     [BsonElement("permissions"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? Permissions { get; set; }
+    public virtual IReadOnlyList<string>? Permissions { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the post-logout redirect URIs of the application.
     /// </summary>
     [BsonElement("post_logout_redirect_uris"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? PostLogoutRedirectUris { get; set; }
+    public virtual IReadOnlyList<string>? PostLogoutRedirectUris { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the additional properties of the application.
@@ -117,17 +118,18 @@ public class OpenIddictMongoDbApplication
     /// Gets or sets the redirect URIs of the application.
     /// </summary>
     [BsonElement("redirect_uris"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? RedirectUris { get; set; }
+    public virtual IReadOnlyList<string>? RedirectUris { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the requirements of the application.
     /// </summary>
     [BsonElement("requirements"), BsonIgnoreIfNull]
-    public virtual ImmutableArray<string>? Requirements { get; set; }
+    public virtual IReadOnlyList<string>? Requirements { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the settings of the application.
     /// </summary>
     [BsonElement("settings"), BsonIgnoreIfNull]
-    public virtual ImmutableDictionary<string, string>? Settings { get; set; }
+    public virtual IReadOnlyDictionary<string, string>? Settings { get; set; }
+        = (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)];
 }
