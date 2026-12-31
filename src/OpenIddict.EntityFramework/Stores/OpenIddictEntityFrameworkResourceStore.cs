@@ -158,8 +158,10 @@ public class OpenIddictEntityFrameworkResourceStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -170,11 +172,12 @@ public class OpenIddictEntityFrameworkResourceStore<
         async IAsyncEnumerable<TResource> ExecuteAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var context = await Context.GetDbContextAsync(cancellationToken);
+            var values = names.ToArray();
 
-            // Note: Enumerable.Contains() is deliberately used without the extension method syntax to ensure
-            // ImmutableArray.Contains() (which is not fully supported by Entity Framework 6.x) is not used instead.
+            // Note: Enumerable.Contains() is deliberately used to avoid an instance method
+            // that may not be supported by Entity Framework 6.x.
             var resources = from resource in context.Set<TResource>()
-                            where Enumerable.Contains(names, resource.Name)
+                            where Enumerable.Contains(values, resource.Name)
                             select resource;
 
             using var enumerator = ((IDbAsyncEnumerable<TResource>) resources).GetAsyncEnumerator();
@@ -213,7 +216,7 @@ public class OpenIddictEntityFrameworkResourceStore<
 
         if (string.IsNullOrEmpty(resource.Descriptions))
         {
-            return new([]);
+            return new([with(EqualityComparer<CultureInfo>.Default)]);
         }
 
         // Note: parsing the stringified descriptions is an expensive operation.
@@ -259,7 +262,7 @@ public class OpenIddictEntityFrameworkResourceStore<
 
         if (string.IsNullOrEmpty(resource.DisplayNames))
         {
-            return new([]);
+            return new([with(EqualityComparer<CultureInfo>.Default)]);
         }
 
         // Note: parsing the stringified display names is an expensive operation.
@@ -313,7 +316,7 @@ public class OpenIddictEntityFrameworkResourceStore<
 
         if (string.IsNullOrEmpty(resource.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.

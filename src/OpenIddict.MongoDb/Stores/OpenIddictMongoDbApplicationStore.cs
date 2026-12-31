@@ -259,7 +259,7 @@ public class OpenIddictMongoDbApplicationStore<
 
         return new(application.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -279,21 +279,25 @@ public class OpenIddictMongoDbApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPermissionsAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(
         TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Permissions is { IsDefaultOrEmpty: false } permissions ? permissions : []);
+        return new(application.Permissions is { IsDefaultOrEmpty: false } permissions
+            ? permissions.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(
         TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.PostLogoutRedirectUris is { IsDefaultOrEmpty: false } uris ? uris : []);
+        return new(application.PostLogoutRedirectUris is { IsDefaultOrEmpty: false } uris
+            ? uris.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -303,7 +307,7 @@ public class OpenIddictMongoDbApplicationStore<
 
         if (application.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(application.Properties.ToJson());
@@ -318,20 +322,24 @@ public class OpenIddictMongoDbApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(
         TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.RedirectUris is { IsDefaultOrEmpty: false } uris ? uris : []);
+        return new(application.RedirectUris is { IsDefaultOrEmpty: false } uris
+            ? uris.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Requirements is { IsDefaultOrEmpty: false } requirements ? requirements : []);
+        return new(application.Requirements is { IsDefaultOrEmpty: false } requirements
+            ? requirements.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -339,7 +347,9 @@ public class OpenIddictMongoDbApplicationStore<
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Settings is { IsEmpty: false } settings ? settings : []);
+        return new(application.Settings is { IsEmpty: false } settings
+            ? settings.WithComparers(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -507,22 +517,24 @@ public class OpenIddictMongoDbApplicationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetPermissionsAsync(TApplication application,
-        ImmutableArray<string> permissions, CancellationToken cancellationToken)
+        ImmutableHashSet<string> permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(permissions);
 
-        application.Permissions = permissions is { IsDefaultOrEmpty: false } ? permissions : null;
+        application.Permissions = !permissions.IsEmpty ? [.. permissions] : null;
 
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc/>
     public virtual ValueTask SetPostLogoutRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        application.PostLogoutRedirectUris = uris is { IsDefaultOrEmpty: false } ? uris : null;
+        application.PostLogoutRedirectUris = !uris.IsEmpty ? [.. uris] : null;
 
         return ValueTask.CompletedTask;
     }
@@ -565,22 +577,24 @@ public class OpenIddictMongoDbApplicationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        application.RedirectUris = uris is { IsDefaultOrEmpty: false } ? uris : null;
+        application.RedirectUris = !uris.IsEmpty ? [.. uris] : null;
 
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc/>
     public virtual ValueTask SetRequirementsAsync(TApplication application,
-        ImmutableArray<string> requirements, CancellationToken cancellationToken)
+        ImmutableHashSet<string> requirements, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(requirements);
 
-        application.Requirements = requirements is { IsDefaultOrEmpty: false } ? requirements : null;
+        application.Requirements = !requirements.IsEmpty ? [.. requirements] : null;
 
         return ValueTask.CompletedTask;
     }
@@ -591,7 +605,9 @@ public class OpenIddictMongoDbApplicationStore<
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        application.Settings = settings is { IsEmpty: false } ? settings : null;
+        application.Settings = settings is { IsEmpty: false }
+            ? settings.WithComparers(StringComparer.Ordinal)
+            : null;
 
         return ValueTask.CompletedTask;
     }

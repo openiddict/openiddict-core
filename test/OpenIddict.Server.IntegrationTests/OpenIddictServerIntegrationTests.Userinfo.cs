@@ -387,7 +387,8 @@ public abstract partial class OpenIddictServerIntegrationTests
         Assert.Equal(3, response.Count);
         Assert.Equal("http://localhost/", (string?) response[Claims.Issuer]);
         Assert.Equal("Bob le Magnifique", (string?) response[Claims.Subject]);
-        Assert.Equal<IEnumerable<string?>?>(["Fabrikam", "Contoso"], (ImmutableArray<string?>?) response[Claims.Audience]);
+        Assert.Equal(["Contoso", "Fabrikam"],
+            ((ImmutableArray<string?>?) response[Claims.Audience])?.OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -415,7 +416,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     context.Principal = new ClaimsPrincipal(identity)
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)
                         .SetPresenters("Fabrikam")
-                        .SetScopes([]);
+                        .SetScopes([with(StringComparer.Ordinal)]);
 
                     return ValueTask.CompletedTask;
                 });

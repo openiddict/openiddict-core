@@ -281,12 +281,16 @@ public class OpenIddictResourceManager<TResource> : IOpenIddictResourceManager w
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The resources corresponding to the specified names.</returns>
     public virtual IAsyncEnumerable<TResource> FindByNamesAsync(
-        ImmutableArray<string> names, CancellationToken cancellationToken = default)
+        ImmutableHashSet<string> names, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
         }
+
+        names = names.WithComparer(StringComparer.Ordinal);
 
         var resources = Options.CurrentValue.DisableEntityCaching
             ? Store.FindByNamesAsync(names, cancellationToken)
@@ -299,7 +303,7 @@ public class OpenIddictResourceManager<TResource> : IOpenIddictResourceManager w
 
         // SQL engines like Microsoft SQL Server or MySQL are known to use case-insensitive lookups by default.
         // To ensure a case-sensitive comparison is enforced independently of the database/table/query collation
-        // used by the store, a second pass using string.Equals(StringComparison.Ordinal) is manually made here.
+        // used by the store, a second pass using ordinal comparison is manually made here.
 
         return ExecuteAsync(cancellationToken);
 
@@ -308,7 +312,7 @@ public class OpenIddictResourceManager<TResource> : IOpenIddictResourceManager w
             await foreach (var resource in resources.WithCancellation(cancellationToken))
             {
                 var name = await Store.GetNameAsync(resource, cancellationToken);
-                if (!string.IsNullOrEmpty(name) && names.Contains(name, StringComparer.Ordinal))
+                if (!string.IsNullOrEmpty(name) && names.Contains(name))
                 {
                     yield return resource;
                 }
@@ -636,11 +640,11 @@ public class OpenIddictResourceManager<TResource> : IOpenIddictResourceManager w
         ArgumentNullException.ThrowIfNull(descriptor);
 
         await Store.SetDescriptionAsync(resource, descriptor.Description, cancellationToken);
-        await Store.SetDescriptionsAsync(resource, descriptor.Descriptions.ToImmutableDictionary(), cancellationToken);
+        await Store.SetDescriptionsAsync(resource, descriptor.Descriptions.ToImmutableDictionary(EqualityComparer<CultureInfo>.Default), cancellationToken);
         await Store.SetDisplayNameAsync(resource, descriptor.DisplayName, cancellationToken);
-        await Store.SetDisplayNamesAsync(resource, descriptor.DisplayNames.ToImmutableDictionary(), cancellationToken);
+        await Store.SetDisplayNamesAsync(resource, descriptor.DisplayNames.ToImmutableDictionary(EqualityComparer<CultureInfo>.Default), cancellationToken);
         await Store.SetNameAsync(resource, descriptor.Name, cancellationToken);
-        await Store.SetPropertiesAsync(resource, descriptor.Properties.ToImmutableDictionary(), cancellationToken);
+        await Store.SetPropertiesAsync(resource, [with(StringComparer.Ordinal), .. descriptor.Properties], cancellationToken);
     }
 
     /// <summary>
@@ -835,7 +839,7 @@ public class OpenIddictResourceManager<TResource> : IOpenIddictResourceManager w
         => await FindByNameAsync(name, cancellationToken);
 
     /// <inheritdoc/>
-    IAsyncEnumerable<object> IOpenIddictResourceManager.FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    IAsyncEnumerable<object> IOpenIddictResourceManager.FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
         => FindByNamesAsync(names, cancellationToken);
 
     /// <inheritdoc/>

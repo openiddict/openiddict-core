@@ -281,12 +281,16 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The scopes corresponding to the specified names.</returns>
     public virtual IAsyncEnumerable<TScope> FindByNamesAsync(
-        ImmutableArray<string> names, CancellationToken cancellationToken = default)
+        ImmutableHashSet<string> names, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
         }
+
+        names = names.WithComparer(StringComparer.Ordinal);
 
         var scopes = Options.CurrentValue.DisableEntityCaching
             ? Store.FindByNamesAsync(names, cancellationToken)
@@ -299,7 +303,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
 
         // SQL engines like Microsoft SQL Server or MySQL are known to use case-insensitive lookups by default.
         // To ensure a case-sensitive comparison is enforced independently of the database/table/query collation
-        // used by the store, a second pass using string.Equals(StringComparison.Ordinal) is manually made here.
+        // used by the store, a second pass using ordinal comparison is manually made here.
 
         return ExecuteAsync(cancellationToken);
 
@@ -308,7 +312,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
             await foreach (var scope in scopes.WithCancellation(cancellationToken))
             {
                 var name = await Store.GetNameAsync(scope, cancellationToken);
-                if (!string.IsNullOrEmpty(name) && names.Contains(name, StringComparer.Ordinal))
+                if (!string.IsNullOrEmpty(name) && names.Contains(name))
                 {
                     yield return scope;
                 }
@@ -347,7 +351,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
             await foreach (var scope in scopes.WithCancellation(cancellationToken))
             {
                 var resources = await Store.GetResourcesAsync(scope, cancellationToken);
-                if (resources.Contains(resource, StringComparer.Ordinal))
+                if (resources.WithComparer(StringComparer.Ordinal).Contains(resource))
                 {
                     yield return scope;
                 }
@@ -622,9 +626,9 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the resources associated with the scope.
+    /// whose result returns an unordered set of the resources associated with the scope.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetResourcesAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetResourcesAsync(
         TScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -682,18 +686,25 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
     /// <param name="scopes">The scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>All the resources associated with the specified scopes.</returns>
-    public virtual async IAsyncEnumerable<string> ListResourcesAsync(
-        ImmutableArray<string> scopes, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public virtual IAsyncEnumerable<string> ListResourcesAsync(
+        ImmutableHashSet<string> scopes, CancellationToken cancellationToken = default)
     {
-        var resources = new HashSet<string>(StringComparer.Ordinal);
+        ArgumentNullException.ThrowIfNull(scopes);
 
-        await foreach (var scope in FindByNamesAsync(scopes, cancellationToken))
+        return ExecuteAsync(cancellationToken);
+
+        async IAsyncEnumerable<string> ExecuteAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            foreach (var resource in await GetResourcesAsync(scope, cancellationToken))
+            HashSet<string> resources = [with(StringComparer.Ordinal)];
+
+            await foreach (var scope in FindByNamesAsync(scopes, cancellationToken))
             {
-                if (resources.Add(resource))
+                foreach (var resource in await GetResourcesAsync(scope, cancellationToken))
                 {
-                    yield return resource;
+                    if (resources.Add(resource))
+                    {
+                        yield return resource;
+                    }
                 }
             }
         }
@@ -715,12 +726,12 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
         ArgumentNullException.ThrowIfNull(descriptor);
 
         await Store.SetDescriptionAsync(scope, descriptor.Description, cancellationToken);
-        await Store.SetDescriptionsAsync(scope, descriptor.Descriptions.ToImmutableDictionary(), cancellationToken);
+        await Store.SetDescriptionsAsync(scope, descriptor.Descriptions.ToImmutableDictionary(EqualityComparer<CultureInfo>.Default), cancellationToken);
         await Store.SetDisplayNameAsync(scope, descriptor.DisplayName, cancellationToken);
-        await Store.SetDisplayNamesAsync(scope, descriptor.DisplayNames.ToImmutableDictionary(), cancellationToken);
+        await Store.SetDisplayNamesAsync(scope, descriptor.DisplayNames.ToImmutableDictionary(EqualityComparer<CultureInfo>.Default), cancellationToken);
         await Store.SetNameAsync(scope, descriptor.Name, cancellationToken);
-        await Store.SetPropertiesAsync(scope, descriptor.Properties.ToImmutableDictionary(), cancellationToken);
-        await Store.SetResourcesAsync(scope, [.. descriptor.Resources], cancellationToken);
+        await Store.SetPropertiesAsync(scope, [with(StringComparer.Ordinal), .. descriptor.Properties], cancellationToken);
+        await Store.SetResourcesAsync(scope, descriptor.Resources.ToImmutableHashSet(StringComparer.Ordinal), cancellationToken);
     }
 
     /// <summary>
@@ -913,7 +924,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
         => await FindByNameAsync(name, cancellationToken);
 
     /// <inheritdoc/>
-    IAsyncEnumerable<object> IOpenIddictScopeManager.FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    IAsyncEnumerable<object> IOpenIddictScopeManager.FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
         => FindByNamesAsync(names, cancellationToken);
 
     /// <inheritdoc/>
@@ -977,7 +988,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
         => GetPropertiesAsync((TScope) scope, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictScopeManager.GetResourcesAsync(object scope, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictScopeManager.GetResourcesAsync(object scope, CancellationToken cancellationToken)
         => GetResourcesAsync((TScope) scope, cancellationToken);
 
     /// <inheritdoc/>
@@ -993,7 +1004,7 @@ public class OpenIddictScopeManager<TScope> : IOpenIddictScopeManager where TSco
         => ListAsync(query, state, cancellationToken);
 
     /// <inheritdoc/>
-    IAsyncEnumerable<string> IOpenIddictScopeManager.ListResourcesAsync(ImmutableArray<string> scopes, CancellationToken cancellationToken)
+    IAsyncEnumerable<string> IOpenIddictScopeManager.ListResourcesAsync(ImmutableHashSet<string> scopes, CancellationToken cancellationToken)
         => ListResourcesAsync(scopes, cancellationToken);
 
     /// <inheritdoc/>

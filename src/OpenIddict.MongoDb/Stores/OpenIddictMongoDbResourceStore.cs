@@ -128,8 +128,10 @@ public class OpenIddictMongoDbResourceStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -141,8 +143,9 @@ public class OpenIddictMongoDbResourceStore<
         {
             var database = await Context.GetDatabaseAsync(cancellationToken);
             var collection = database.GetCollection<TResource>(Options.CurrentValue.ResourcesCollectionName);
+            var values = names.ToArray();
 
-            await foreach (var resource in collection.Find(resource => names.Contains(resource.Name!)).ToAsyncEnumerable().WithCancellation(cancellationToken))
+            await foreach (var resource in collection.Find(resource => values.Contains(resource.Name!)).ToAsyncEnumerable().WithCancellation(cancellationToken))
             {
                 yield return resource;
             }
@@ -177,7 +180,7 @@ public class OpenIddictMongoDbResourceStore<
 
         return new(resource.Descriptions is { Count: > 0 } descriptions
             ? descriptions.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -195,7 +198,7 @@ public class OpenIddictMongoDbResourceStore<
 
         return new(resource.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -221,7 +224,7 @@ public class OpenIddictMongoDbResourceStore<
 
         if (resource.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(resource.Properties.ToJson());

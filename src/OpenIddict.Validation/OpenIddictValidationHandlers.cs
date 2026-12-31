@@ -836,7 +836,7 @@ public static partial class OpenIddictValidationHandlers
 
             // If the access token doesn't have any audience attached, return an error.
             var audiences = context.AccessTokenPrincipal.GetAudiences();
-            if (audiences.IsDefaultOrEmpty)
+            if (audiences.IsEmpty)
             {
                 context.Logger.LogInformation(6157, SR.GetResourceString(SR.ID6157));
 
@@ -849,7 +849,7 @@ public static partial class OpenIddictValidationHandlers
             }
 
             // If the access token doesn't include any registered audience, return an error.
-            if (!OpenIddictHelpers.IncludesAnyFromSet(audiences, context.Options.Audiences))
+            if (!context.Options.Audiences.Overlaps(audiences))
             {
                 context.Logger.LogInformation(6158, SR.GetResourceString(SR.ID6158));
 

@@ -50,7 +50,7 @@ public interface IOpenIddictResourceCache<TResource> where TResource : class
     /// <param name="names">The names associated with the resources.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The resources corresponding to the specified names.</returns>
-    IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken);
+    IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes the specified resource from the cache.

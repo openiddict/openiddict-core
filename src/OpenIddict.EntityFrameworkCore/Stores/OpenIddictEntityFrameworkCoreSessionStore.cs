@@ -413,7 +413,9 @@ public class OpenIddictEntityFrameworkCoreSessionStore<
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        return new(session.Properties is { Count: > 0 } properties ? [.. properties] : []);
+        return new(session.Properties is { Count: > 0 } properties
+            ? [with(StringComparer.Ordinal), .. properties]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>

@@ -158,8 +158,10 @@ public class OpenIddictEntityFrameworkScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -170,11 +172,11 @@ public class OpenIddictEntityFrameworkScopeStore<
         async IAsyncEnumerable<TScope> ExecuteAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var context = await Context.GetDbContextAsync(cancellationToken);
+            var values = names.ToArray();
 
-            // Note: Enumerable.Contains() is deliberately used without the extension method syntax to ensure
-            // ImmutableArray.Contains() (which is not fully supported by Entity Framework 6.x) is not used instead.
+            // Note: Enumerable.Contains() is used with an array to ensure compatibility with Entity Framework 6.x.
             var scopes = from scope in context.Set<TScope>()
-                         where Enumerable.Contains(names, scope.Name)
+                         where Enumerable.Contains(values, scope.Name)
                          select scope;
 
             using var enumerator = ((IDbAsyncEnumerable<TScope>) scopes).GetAsyncEnumerator();
@@ -247,7 +249,7 @@ public class OpenIddictEntityFrameworkScopeStore<
 
         if (string.IsNullOrEmpty(scope.Descriptions))
         {
-            return new([]);
+            return new([with(EqualityComparer<CultureInfo>.Default)]);
         }
 
         // Note: parsing the stringified descriptions is an expensive operation.
@@ -293,7 +295,7 @@ public class OpenIddictEntityFrameworkScopeStore<
 
         if (string.IsNullOrEmpty(scope.DisplayNames))
         {
-            return new([]);
+            return new([with(EqualityComparer<CultureInfo>.Default)]);
         }
 
         // Note: parsing the stringified display names is an expensive operation.
@@ -347,7 +349,7 @@ public class OpenIddictEntityFrameworkScopeStore<
 
         if (string.IsNullOrEmpty(scope.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.
@@ -373,17 +375,17 @@ public class OpenIddictEntityFrameworkScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
         if (string.IsNullOrEmpty(scope.Resources))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified resources is an expensive operation.
-        // To mitigate that, the resulting array is stored in the memory cache.
+        // To mitigate that, the resulting set is stored in the memory cache.
         var key = string.Concat("b6148250-aede-4fb9-a621-07c9bcf238c3", "\x1e", scope.Resources);
         var resources = Cache.GetOrCreate(key, entry =>
         {
@@ -391,7 +393,7 @@ public class OpenIddictEntityFrameworkScopeStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(scope.Resources);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -405,7 +407,7 @@ public class OpenIddictEntityFrameworkScopeStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(resources);
     }
@@ -612,11 +614,12 @@ public class OpenIddictEntityFrameworkScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableArray<string> resources, CancellationToken cancellationToken)
+    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableHashSet<string> resources, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(resources);
 
-        if (resources.IsDefaultOrEmpty)
+        if (resources.IsEmpty)
         {
             scope.Resources = null;
 

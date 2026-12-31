@@ -30,7 +30,7 @@ public interface IOpenIddictAuthorizationCache<TAuthorization> where TAuthorizat
     /// <returns>The authorizations corresponding to the criteria.</returns>
     IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, CancellationToken cancellationToken);
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the list of authorizations corresponding to the specified application identifier.

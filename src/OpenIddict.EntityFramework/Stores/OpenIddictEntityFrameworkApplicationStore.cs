@@ -297,7 +297,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
             while (await enumerator.MoveNextAsync(cancellationToken))
             {
                 var uris = await GetPostLogoutRedirectUrisAsync(enumerator.Current, cancellationToken);
-                if (uris.Contains(uri, StringComparer.Ordinal))
+                if (uris.Contains(uri))
                 {
                     yield return enumerator.Current;
                 }
@@ -332,7 +332,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
             while (await enumerator.MoveNextAsync(cancellationToken))
             {
                 var uris = await GetRedirectUrisAsync(enumerator.Current, cancellationToken);
-                if (uris.Contains(uri, StringComparer.Ordinal))
+                if (uris.Contains(uri))
                 {
                     yield return enumerator.Current;
                 }
@@ -415,7 +415,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
 
         if (string.IsNullOrEmpty(application.DisplayNames))
         {
-            return new([]);
+            return new([with(EqualityComparer<CultureInfo>.Default)]);
         }
 
         // Note: parsing the stringified display names is an expensive operation.
@@ -479,17 +479,17 @@ public class OpenIddictEntityFrameworkApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
         if (string.IsNullOrEmpty(application.Permissions))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified permissions is an expensive operation.
-        // To mitigate that, the resulting array is stored in the memory cache.
+        // To mitigate that, the resulting set is stored in the memory cache.
         var key = string.Concat("0347e0aa-3a26-410a-97e8-a83bdeb21a1f", "\x1e", application.Permissions);
         var permissions = Cache.GetOrCreate(key, entry =>
         {
@@ -497,7 +497,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(application.Permissions);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -511,23 +511,23 @@ public class OpenIddictEntityFrameworkApplicationStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(permissions);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
         if (string.IsNullOrEmpty(application.PostLogoutRedirectUris))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified URIs is an expensive operation.
-        // To mitigate that, the resulting array is stored in the memory cache.
+        // To mitigate that, the resulting set is stored in the memory cache.
         var key = string.Concat("fb14dfb9-9216-4b77-bfa9-7e85f8201ff4", "\x1e", application.PostLogoutRedirectUris);
         var uris = Cache.GetOrCreate(key, entry =>
         {
@@ -535,7 +535,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(application.PostLogoutRedirectUris);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -549,7 +549,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(uris);
     }
@@ -561,7 +561,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
 
         if (string.IsNullOrEmpty(application.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.
@@ -587,17 +587,17 @@ public class OpenIddictEntityFrameworkApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
         if (string.IsNullOrEmpty(application.RedirectUris))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified URIs is an expensive operation.
-        // To mitigate that, the resulting array is stored in the memory cache.
+        // To mitigate that, the resulting set is stored in the memory cache.
         var key = string.Concat("851d6f08-2ee0-4452-bbe5-ab864611ecaa", "\x1e", application.RedirectUris);
         var uris = Cache.GetOrCreate(key, entry =>
         {
@@ -605,7 +605,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(application.RedirectUris);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -619,23 +619,23 @@ public class OpenIddictEntityFrameworkApplicationStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(uris);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
         if (string.IsNullOrEmpty(application.Requirements))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified requirements is an expensive operation.
-        // To mitigate that, the resulting array is stored in the memory cache.
+        // To mitigate that, the resulting set is stored in the memory cache.
         var key = string.Concat("b4808a89-8969-4512-895f-a909c62a8995", "\x1e", application.Requirements);
         var requirements = Cache.GetOrCreate(key, entry =>
         {
@@ -643,7 +643,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(application.Requirements);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -657,7 +657,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(requirements);
     }
@@ -669,7 +669,7 @@ public class OpenIddictEntityFrameworkApplicationStore<
 
         if (string.IsNullOrEmpty(application.Settings))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified settings is an expensive operation.
@@ -882,11 +882,12 @@ public class OpenIddictEntityFrameworkApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetPermissionsAsync(TApplication application, ImmutableArray<string> permissions, CancellationToken cancellationToken)
+    public virtual ValueTask SetPermissionsAsync(TApplication application, ImmutableHashSet<string> permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(permissions);
 
-        if (permissions.IsDefaultOrEmpty)
+        if (permissions.IsEmpty)
         {
             application.Permissions = null;
 
@@ -917,11 +918,12 @@ public class OpenIddictEntityFrameworkApplicationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetPostLogoutRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        if (uris.IsDefaultOrEmpty)
+        if (uris.IsEmpty)
         {
             application.PostLogoutRedirectUris = null;
 
@@ -988,11 +990,12 @@ public class OpenIddictEntityFrameworkApplicationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        if (uris.IsDefaultOrEmpty)
+        if (uris.IsEmpty)
         {
             application.RedirectUris = null;
 
@@ -1022,11 +1025,12 @@ public class OpenIddictEntityFrameworkApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetRequirementsAsync(TApplication application, ImmutableArray<string> requirements, CancellationToken cancellationToken)
+    public virtual ValueTask SetRequirementsAsync(TApplication application, ImmutableHashSet<string> requirements, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(requirements);
 
-        if (requirements.IsDefaultOrEmpty)
+        if (requirements.IsEmpty)
         {
             application.Requirements = null;
 

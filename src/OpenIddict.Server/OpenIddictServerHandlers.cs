@@ -784,7 +784,8 @@ public static partial class OpenIddictServerHandlers
             // For more information, see
             // https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication and
             // https://datatracker.ietf.org/doc/html/rfc7523#section-3.
-            if (context.ClientAssertionPrincipal.GetAudiences() is not [{ Length: > 0 }])
+            var audiences = context.ClientAssertionPrincipal.GetAudiences();
+            if (audiences.Count is not 1 || string.IsNullOrEmpty(audiences.First()))
             {
                 context.Reject(
                     error: Errors.InvalidRequest,
@@ -3303,7 +3304,7 @@ public static partial class OpenIddictServerHandlers
             }
 
             // Reset the audiences collection, as it's set later, based on the token type.
-            context.Principal.SetAudiences([]);
+            context.Principal.SetAudiences([with(StringComparer.Ordinal)]);
 
             return ValueTask.CompletedTask;
         }
@@ -3699,18 +3700,17 @@ public static partial class OpenIddictServerHandlers
                 case OpenIddictServerEndpointType.Token when context.Request.IsRefreshTokenGrantType():
                     if (!string.IsNullOrEmpty(context.Request.Scope))
                     {
-                        ImmutableArray<string> scopes = [.. context.Request.GetScopes()
-                            .Intersect(context.Principal.GetScopes(), StringComparer.Ordinal)];
+                        var scopes = context.Request.GetScopes().Intersect(context.Principal.GetScopes());
 
                         principal.SetScopes(scopes);
 
                         context.Logger.LogDebug(6010, SR.GetResourceString(SR.ID6010), scopes);
                     }
 
-                    if (context.Request.GetResources() is { IsDefaultOrEmpty: false })
+                    var resources = context.Request.GetResources();
+                    if (!resources.IsEmpty)
                     {
-                        ImmutableArray<string> resources = [.. context.Request.GetResources()
-                            .Intersect(context.Principal.GetResources(), StringComparer.Ordinal)];
+                        resources = resources.Intersect(context.Principal.GetResources());
 
                         principal.SetAudiences(resources);
                         principal.SetResources(resources);
@@ -5575,7 +5575,7 @@ public static partial class OpenIddictServerHandlers
 
                     // If the granted access token scopes differ from the requested scopes, return the granted scopes
                     // list as a parameter to inform the client application of the fact the scopes set will be reduced.
-                    var scopes = context.AccessTokenPrincipal.GetScopes().ToHashSet(StringComparer.Ordinal);
+                    var scopes = context.AccessTokenPrincipal.GetScopes();
                     if ((context.EndpointType is OpenIddictServerEndpointType.Token &&
                          context.Request.IsAuthorizationCodeGrantType()) ||
                         !scopes.SetEquals(context.Request.GetScopes()))

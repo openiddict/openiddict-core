@@ -297,7 +297,7 @@ public abstract partial class OpenIddictServerIntegrationTests
             options.Services.AddSingleton(CreateScopeManager(mock =>
             {
                 mock.Setup(manager => manager.FindByNamesAsync(
-                    It.Is<ImmutableArray<string>>(scopes => scopes.Length == 1 && scopes[0] == "unregistered_scope"),
+                    It.Is<ImmutableHashSet<string>>(scopes => scopes.Count == 1 && scopes.Contains("unregistered_scope")),
                     It.IsAny<CancellationToken>()))
                     .Returns(AsyncEnumerable.Empty<OpenIddictScope>());
             }));
@@ -336,7 +336,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetSettingsAsync(application, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(ImmutableDictionary.Create<string, string>(StringComparer.Ordinal));
+                    .ReturnsAsync([with(StringComparer.Ordinal)]);
             }));
 
             options.Services.AddSingleton(CreateTokenManager(mock =>
@@ -393,7 +393,7 @@ public abstract partial class OpenIddictServerIntegrationTests
         var manager = CreateScopeManager(mock =>
         {
             mock.Setup(manager => manager.FindByNamesAsync(
-                It.Is<ImmutableArray<string>>(scopes => scopes.Length == 1 && scopes[0] == "scope_registered_in_database"),
+                It.Is<ImmutableHashSet<string>>(scopes => scopes.Count == 1 && scopes.Contains("scope_registered_in_database")),
                 It.IsAny<CancellationToken>()))
                 .Returns(new[] { scope }.ToAsyncEnumerable());
 
@@ -412,7 +412,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetSettingsAsync(application, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(ImmutableDictionary.Create<string, string>(StringComparer.Ordinal));
+                    .ReturnsAsync([with(StringComparer.Ordinal)]);
             }));
 
             options.Services.AddSingleton(CreateTokenManager(mock =>
@@ -677,7 +677,7 @@ public abstract partial class OpenIddictServerIntegrationTests
         Mock.Get(manager).Verify(manager => manager.HasPermissionAsync(application,
             Permissions.Prefixes.Scope + Scopes.OfflineAccess, It.IsAny<CancellationToken>()), Times.Never());
         Mock.Get(manager).Verify(manager => manager.HasPermissionAsync(application,
-            Permissions.Prefixes.Scope + Scopes.Profile, It.IsAny<CancellationToken>()), Times.Once());
+            Permissions.Prefixes.Scope + Scopes.Profile, It.IsAny<CancellationToken>()), Times.AtMostOnce());
         Mock.Get(manager).Verify(manager => manager.HasPermissionAsync(application,
             Permissions.Prefixes.Scope + Scopes.Email, It.IsAny<CancellationToken>()), Times.Once());
     }
@@ -1323,7 +1323,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("WDJB-MJHT", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.UserCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.UserCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity())
                         .SetTokenType(TokenTypeIdentifiers.Private.UserCode);

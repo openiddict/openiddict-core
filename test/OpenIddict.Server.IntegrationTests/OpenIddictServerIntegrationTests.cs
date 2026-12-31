@@ -597,7 +597,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)
@@ -704,7 +704,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("id_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.IdentityToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.IdentityToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.IdentityToken)
@@ -815,7 +815,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("authorization_code", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
@@ -2357,7 +2357,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("request_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.RequestToken)
@@ -2416,7 +2416,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("request_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.RequestToken)
@@ -2478,7 +2478,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.Private.RequestToken))
                     {
                         Assert.Equal("request_token", context.Token);
-                        Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes);
+                        Assert.Equal([TokenTypeIdentifiers.Private.RequestToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                         context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                             .SetTokenType(TokenTypeIdentifiers.Private.RequestToken)
@@ -2498,7 +2498,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     if (context.ValidTokenTypes.Contains(TokenTypeIdentifiers.IdentityToken))
                     {
                         Assert.Equal("id_token", context.Token);
-                        Assert.Equal([TokenTypeIdentifiers.IdentityToken], context.ValidTokenTypes);
+                        Assert.Equal([TokenTypeIdentifiers.IdentityToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                         context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                             .SetTokenType(TokenTypeIdentifiers.IdentityToken)
@@ -2626,7 +2626,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("refresh_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -3513,7 +3513,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("SplxlOBeZQQYbYS6WxSbIA", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
@@ -3567,7 +3567,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity())
                         .SetTokenType(TokenTypeIdentifiers.Private.DeviceCode)
@@ -3633,7 +3633,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -3935,7 +3935,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal(token, context.Token);
-                    Assert.Equal([tokenType], context.ValidTokenTypes);
+                    Assert.Equal([tokenType], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(tokenType)
@@ -4061,7 +4061,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("SplxlOBeZQQYbYS6WxSbIA", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
@@ -4116,7 +4116,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity())
                         .SetTokenType(TokenTypeIdentifiers.Private.DeviceCode)
@@ -4183,7 +4183,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -4469,7 +4469,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("SplxlOBeZQQYbYS6WxSbIA", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
@@ -4524,7 +4524,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.DeviceCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity())
                         .SetTokenType(TokenTypeIdentifiers.Private.DeviceCode)
@@ -4591,7 +4591,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -4823,7 +4823,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -4840,7 +4840,8 @@ public abstract partial class OpenIddictServerIntegrationTests
             options.AddEventHandler<ProcessSignInContext>(builder =>
                 builder.UseInlineHandler(context =>
                 {
-                    Assert.Equal([Scopes.OpenId, Scopes.OfflineAccess], context.Principal!.GetScopes(), StringComparer.Ordinal);
+                    Assert.Equal([Scopes.OfflineAccess, Scopes.OpenId],
+                        context.Principal!.GetScopes().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
                     Assert.Equal("value", context.Principal!.GetClaim(Claims.Prefixes.Private + "_private_claim"));
 
                     return ValueTask.CompletedTask;
@@ -4895,7 +4896,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("SplxlOBeZQQYbYS6WxSbIA", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.Private.AuthorizationCode], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
@@ -4920,7 +4921,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetSettingsAsync(application, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(ImmutableDictionary.Create<string, string>(StringComparer.Ordinal)
+                    .ReturnsAsync(((ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)])
                         .SetItem(Settings.TokenLifetimes.AccessToken, TimeSpan.FromMinutes(5).ToString("c", CultureInfo.InvariantCulture)));
             }));
 
@@ -4982,7 +4983,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -5049,7 +5050,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("8xLOxBtZp8", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes);
+                    Assert.Equal([TokenTypeIdentifiers.RefreshToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.RefreshToken)
@@ -5116,7 +5117,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     .ReturnsAsync("3E228451-1555-46F7-A471-951EFBA23A56");
 
                 mock.Setup(manager => manager.GetSettingsAsync(application, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(ImmutableDictionary.Create<string, string>(StringComparer.Ordinal));
+                    .ReturnsAsync([with(StringComparer.Ordinal)]);
             }));
 
             options.Services.AddSingleton(CreateTokenManager(mock =>
@@ -5196,7 +5197,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     .ReturnsAsync("3E228451-1555-46F7-A471-951EFBA23A56");
 
                 mock.Setup(manager => manager.GetSettingsAsync(application, It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(ImmutableDictionary.Create<string, string>(StringComparer.Ordinal));
+                    .ReturnsAsync([with(StringComparer.Ordinal)]);
             }));
 
             options.Services.AddSingleton(CreateTokenManager(mock =>
@@ -6100,6 +6101,10 @@ public abstract partial class OpenIddictServerIntegrationTests
                                 .AddSingleton(CreateScopeManager())
                                 .AddSingleton(CreateSessionManager())
                                 .AddSingleton(CreateTokenManager());
+
+                options.DisableAutomaticAuthorizationPruning()
+                       .DisableAutomaticSessionPruning()
+                       .DisableAutomaticTokenPruning();
             })
 
             .AddServer(options =>

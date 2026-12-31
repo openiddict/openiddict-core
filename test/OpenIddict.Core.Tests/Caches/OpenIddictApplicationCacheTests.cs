@@ -115,9 +115,9 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictApplicationCache<OpenIddictApplication>(options, store.Object);
 
@@ -147,9 +147,9 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictApplicationCache<OpenIddictApplication>(options, store.Object);
 
@@ -207,9 +207,9 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictApplicationCache<OpenIddictApplication>(options, store.Object);
 
@@ -239,9 +239,9 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictApplicationCache<OpenIddictApplication>(options, store.Object);
 
@@ -291,18 +291,18 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(applications[0], It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id-1");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetIdAsync(applications[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("application-id-2");
         store.Setup(store => store.GetClientIdAsync(applications[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id-2");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(applications[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.FindByPostLogoutRedirectUriAsync("https://localhost/signout-callback", It.IsAny<CancellationToken>()))
              .Returns(applications.ToAsyncEnumerable());
@@ -339,18 +339,18 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(applications[0], It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id-1");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetIdAsync(applications[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("application-id-2");
         store.Setup(store => store.GetClientIdAsync(applications[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id-2");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(applications[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.FindByRedirectUriAsync("https://localhost/callback", It.IsAny<CancellationToken>()))
              .Returns(applications.ToAsyncEnumerable());
@@ -397,9 +397,9 @@ public class OpenIddictApplicationCacheTests
         store.Setup(store => store.GetClientIdAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync("client-id");
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictApplicationCache<OpenIddictApplication>(options, store.Object);
 

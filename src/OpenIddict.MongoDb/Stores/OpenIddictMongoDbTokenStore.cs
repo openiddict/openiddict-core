@@ -289,7 +289,7 @@ public class OpenIddictMongoDbTokenStore<
 
         if (token.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(token.Properties.ToJson());

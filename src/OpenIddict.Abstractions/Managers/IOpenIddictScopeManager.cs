@@ -117,7 +117,7 @@ public interface IOpenIddictScopeManager
     /// <param name="names">The names associated with the scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The scopes corresponding to the specified names.</returns>
-    IAsyncEnumerable<object> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken = default);
+    IAsyncEnumerable<object> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves all the scopes that contain the specified resource.
@@ -294,9 +294,9 @@ public interface IOpenIddictScopeManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the resources associated with the scope.
+    /// whose result returns an unordered set of the resources associated with the scope.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetResourcesAsync(object scope, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetResourcesAsync(object scope, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes the specified query and returns all the corresponding elements.
@@ -337,7 +337,7 @@ public interface IOpenIddictScopeManager
     /// <param name="scopes">The scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>All the resources associated with the specified scopes.</returns>
-    IAsyncEnumerable<string> ListResourcesAsync(ImmutableArray<string> scopes, CancellationToken cancellationToken = default);
+    IAsyncEnumerable<string> ListResourcesAsync(ImmutableHashSet<string> scopes, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Populates the specified descriptor using the properties exposed by the scope.

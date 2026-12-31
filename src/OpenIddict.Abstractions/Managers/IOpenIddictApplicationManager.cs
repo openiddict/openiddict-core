@@ -316,9 +316,9 @@ public interface IOpenIddictApplicationManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the permissions associated with the application.
+    /// whose result returns an unordered set of the permissions associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetPermissionsAsync(object application, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(object application, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the post-logout redirect URIs associated with an application.
@@ -327,9 +327,9 @@ public interface IOpenIddictApplicationManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the post_logout_redirect_uri associated with the application.
+    /// whose result returns an unordered set of the post-logout redirect URIs associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(object application, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(object application, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the additional properties associated with an application.
@@ -362,9 +362,9 @@ public interface IOpenIddictApplicationManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the redirect_uri associated with the application.
+    /// whose result returns an unordered set of the redirect URIs associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(object application, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(object application, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the requirements associated with an application.
@@ -373,9 +373,9 @@ public interface IOpenIddictApplicationManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the requirements associated with the application.
+    /// whose result returns an unordered set of the requirements associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetRequirementsAsync(object application, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(object application, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the self-signed client certificate authentication policy enforced for this application.

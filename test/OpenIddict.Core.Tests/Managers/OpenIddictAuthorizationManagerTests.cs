@@ -211,7 +211,7 @@ public class OpenIddictAuthorizationManagerTests
             mock => mock.CurrentValue == new OpenIddictCoreOptions { DisableEntityCaching = true });
         var store = new Mock<IOpenIddictAuthorizationStore<CustomAuthorization>>();
 
-        store.Setup(store => store.FindAsync(It.Is<(string?, string?, string?, string?, ImmutableArray<string>?)>(query => query.Item1 == "alice"), It.IsAny<CancellationToken>()))
+        store.Setup(store => store.FindAsync(It.Is<(string?, string?, string?, string?, ImmutableHashSet<string>?)>(query => query.Item1 == "alice"), It.IsAny<CancellationToken>()))
              .Returns(authorizations.ToAsyncEnumerable());
 
         store.Setup(store => store.GetSubjectAsync(authorizations[0], It.IsAny<CancellationToken>()))
@@ -240,19 +240,19 @@ public class OpenIddictAuthorizationManagerTests
         var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(
             mock => mock.CurrentValue == new OpenIddictCoreOptions { DisableEntityCaching = true });
         var store = new Mock<IOpenIddictAuthorizationStore<CustomAuthorization>>();
-        var scopes = ImmutableArray.Create("openid");
+        ImmutableHashSet<string> scopes = [with(StringComparer.Ordinal), "openid"];
 
-        store.Setup(store => store.FindAsync(It.Is<(string?, string?, string?, string?, ImmutableArray<string>?)>(query => query.Item5 == scopes), It.IsAny<CancellationToken>()))
+        store.Setup(store => store.FindAsync(It.Is<(string?, string?, string?, string?, ImmutableHashSet<string>?)>(query => query.Item5 == scopes), It.IsAny<CancellationToken>()))
              .Returns(authorizations.ToAsyncEnumerable());
 
         store.Setup(store => store.GetSubjectAsync(It.IsAny<CustomAuthorization>(), It.IsAny<CancellationToken>()))
              .ReturnsAsync((string?) null);
 
         store.Setup(store => store.GetScopesAsync(authorizations[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["openid", "profile"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "openid", "profile"]);
 
         store.Setup(store => store.GetScopesAsync(authorizations[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["profile"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "profile"]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -644,9 +644,25 @@ public class OpenIddictAuthorizationManagerTests
 
         // Act and assert
         var exception = await Assert.ThrowsAsync<ArgumentNullException>(
-            () => manager.HasScopesAsync(authorization: null!, ["scope"]).AsTask());
+            () => manager.HasScopesAsync(authorization: null!, [with(StringComparer.Ordinal), "scope"]).AsTask());
 
         Assert.Equal("authorization", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task HasScopesAsync_ThrowsAnExceptionForNullScopesBeforeQueryingStore()
+    {
+        var cache = Mock.Of<IOpenIddictAuthorizationCache<CustomAuthorization>>();
+        var logger = Mock.Of<ILogger<OpenIddictAuthorizationManager<CustomAuthorization>>>();
+        var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>();
+        var store = new Mock<IOpenIddictAuthorizationStore<CustomAuthorization>>();
+        var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
+
+        var exception = await Assert.ThrowsAsync<ArgumentNullException>(
+            () => manager.HasScopesAsync(new CustomAuthorization(), scopes: null!).AsTask());
+
+        Assert.Equal("scopes", exception.ParamName);
+        store.Verify(store => store.GetScopesAsync(It.IsAny<CustomAuthorization>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
     [Theory]
@@ -662,12 +678,12 @@ public class OpenIddictAuthorizationManagerTests
         var store = new Mock<IOpenIddictAuthorizationStore<CustomAuthorization>>();
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([.. storedScopes]);
+             .ReturnsAsync([with(StringComparer.Ordinal), .. storedScopes]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
         // Act
-        var result = await manager.HasScopesAsync(authorization, [.. testedScopes]);
+        var result = await manager.HasScopesAsync(authorization, [with(StringComparer.Ordinal), .. testedScopes]);
 
         // Assert
         Assert.Equal(expected, result);
@@ -897,7 +913,7 @@ public class OpenIddictAuthorizationManagerTests
         var store = new Mock<IOpenIddictAuthorizationStore<CustomAuthorization>>();
 
         store.Setup(store => store.FindAsync(
-            It.IsAny<(string?, string?, string?, string?, ImmutableArray<string>?)>(),
+            It.IsAny<(string?, string?, string?, string?, ImmutableHashSet<string>?)>(),
             It.IsAny<CancellationToken>()))
              .Returns(Enumerable.Empty<CustomAuthorization>().ToAsyncEnumerable());
 
@@ -1124,7 +1140,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(Statuses.Valid);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -1153,7 +1169,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(Statuses.Valid);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -1182,7 +1198,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(string.Empty);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -1211,7 +1227,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(Statuses.Valid);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([string.Empty]);
+             .ReturnsAsync([with(StringComparer.Ordinal), string.Empty]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -1240,7 +1256,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(Statuses.Valid);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["scope with space"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "scope with space"]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 
@@ -1269,7 +1285,7 @@ public class OpenIddictAuthorizationManagerTests
              .ReturnsAsync(Statuses.Valid);
 
         store.Setup(store => store.GetScopesAsync(authorization, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["openid", "profile"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "openid", "profile"]);
 
         var manager = new OpenIddictAuthorizationManager<CustomAuthorization>(cache, logger, options, store.Object);
 

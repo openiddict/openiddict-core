@@ -210,7 +210,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
     /// <inheritdoc/>
     public virtual async IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query,
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var context = await Context.GetDbContextAsync(cancellationToken);
@@ -245,9 +245,8 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
         // SQL query so the filtering is done manually after the results have been retrieved from the database.
         while (await enumerator.MoveNextAsync(cancellationToken))
         {
-            if (query.RequiredScopes is { IsDefaultOrEmpty: false } scopes && !(await GetScopesAsync(enumerator.Current, cancellationToken))
-                .ToHashSet(StringComparer.Ordinal)
-                .IsSupersetOf(scopes))
+            if (query.RequiredScopes is { IsEmpty: false } scopes &&
+                !(await GetScopesAsync(enumerator.Current, cancellationToken)).IsSupersetOf(scopes))
             {
                 continue;
             }
@@ -381,7 +380,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
 
         if (string.IsNullOrEmpty(authorization.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.
@@ -407,13 +406,13 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(authorization);
 
         if (string.IsNullOrEmpty(authorization.Scopes))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified scopes is an expensive operation.
@@ -425,7 +424,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
                  .SetSlidingExpiration(TimeSpan.FromMinutes(1));
 
             using var document = JsonDocument.Parse(authorization.Scopes);
-            var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
+            var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
@@ -439,7 +438,7 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
             }
 
             return builder.ToImmutable();
-        });
+        })!;
 
         return new(scopes);
     }
@@ -858,11 +857,12 @@ public class OpenIddictEntityFrameworkAuthorizationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetScopesAsync(TAuthorization authorization,
-        ImmutableArray<string> scopes, CancellationToken cancellationToken)
+        ImmutableHashSet<string> scopes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(scopes);
 
-        if (scopes.IsDefaultOrEmpty)
+        if (scopes.IsEmpty)
         {
             authorization.Scopes = null;
 

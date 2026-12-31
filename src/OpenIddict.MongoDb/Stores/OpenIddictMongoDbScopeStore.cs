@@ -128,8 +128,10 @@ public class OpenIddictMongoDbScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -141,8 +143,9 @@ public class OpenIddictMongoDbScopeStore<
         {
             var database = await Context.GetDatabaseAsync(cancellationToken);
             var collection = database.GetCollection<TScope>(Options.CurrentValue.ScopesCollectionName);
+            var values = names.ToArray();
 
-            await foreach (var scope in collection.Find(scope => names.Contains(scope.Name!)).ToAsyncEnumerable().WithCancellation(cancellationToken))
+            await foreach (var scope in collection.Find(scope => values.Contains(scope.Name!)).ToAsyncEnumerable().WithCancellation(cancellationToken))
             {
                 yield return scope;
             }
@@ -196,7 +199,7 @@ public class OpenIddictMongoDbScopeStore<
 
         return new(scope.Descriptions is { Count: > 0 } descriptions
             ? descriptions.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -214,7 +217,7 @@ public class OpenIddictMongoDbScopeStore<
 
         return new(scope.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -240,7 +243,7 @@ public class OpenIddictMongoDbScopeStore<
 
         if (scope.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(scope.Properties.ToJson());
@@ -255,11 +258,13 @@ public class OpenIddictMongoDbScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        return new(scope.Resources is { IsDefaultOrEmpty: false } resources ? resources : []);
+        return new(scope.Resources is { IsDefaultOrEmpty: false } resources
+            ? resources.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -416,11 +421,12 @@ public class OpenIddictMongoDbScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableArray<string> resources, CancellationToken cancellationToken)
+    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableHashSet<string> resources, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(resources);
 
-        scope.Resources = resources is { IsDefaultOrEmpty: false } ? resources : null;
+        scope.Resources = !resources.IsEmpty ? [.. resources] : null;
 
         return ValueTask.CompletedTask;
     }

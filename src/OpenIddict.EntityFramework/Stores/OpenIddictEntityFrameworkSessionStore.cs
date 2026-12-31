@@ -420,7 +420,7 @@ public class OpenIddictEntityFrameworkSessionStore<
 
         if (string.IsNullOrEmpty(session.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.

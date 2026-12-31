@@ -978,8 +978,7 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If all the specified scopes are registered in the options, avoid making a database lookup.
-                var scopes = context.Request.GetScopes().ToHashSet(StringComparer.Ordinal);
-                scopes.ExceptWith(context.Options.Scopes);
+                var scopes = context.Request.GetScopes().Except(context.Options.Scopes);
 
                 // Note: the remaining scopes are only checked if the degraded mode was not enabled,
                 // as this requires using the scope manager, which is never used with the degraded mode,
@@ -989,12 +988,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictScopeManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var scope in manager.FindByNamesAsync([.. scopes], context.CancellationToken))
+                    await foreach (var scope in manager.FindByNamesAsync(scopes, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(scope, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            scopes.Remove(name);
+                            scopes = scopes.Remove(name);
                         }
                     }
                 }
@@ -1036,9 +1035,7 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If at least one audience was not recognized, return an error.
-                var audiences = context.Request.GetAudiences().ToHashSet(StringComparer.Ordinal);
-                audiences.ExceptWith(context.Options.Audiences);
-
+                var audiences = context.Request.GetAudiences().Except(context.Options.Audiences);
                 if (audiences.Count is not 0)
                 {
                     context.Logger.LogInformation(6272, SR.GetResourceString(SR.ID6272), audiences);
@@ -1081,9 +1078,9 @@ public static partial class OpenIddictServerHandlers
                 // Note: System.Uri automatically appends a trailing slash to the absolute representation of URIs
                 // that don't have a path (e.g https://fabrikam.com). To ensure the resource can be specified in
                 // requests exactly as it was registered, the original representation is also considered valid.
-                var resources = context.Request.GetResources().ToHashSet(StringComparer.Ordinal);
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.OriginalString));
+                var resources = context.Request.GetResources()
+                    .Except(context.Options.Resources.Select(static resource => resource.OriginalString))
+                    .Except(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
 
                 // Note: the remaining resources are only checked if the degraded mode was not enabled,
                 // as this requires using the resource manager, which is never used with the degraded mode,
@@ -1093,12 +1090,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictResourceManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var resource in manager.FindByNamesAsync([.. resources], context.CancellationToken))
+                    await foreach (var resource in manager.FindByNamesAsync(resources, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(resource, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            resources.Remove(name);
+                            resources = resources.Remove(name);
                         }
                     }
                 }
@@ -2004,7 +2001,7 @@ public static partial class OpenIddictServerHandlers
                 // When an explicit scope parameter has been included in the token request
                 // but was missing from the initial request, the request MUST be rejected.
                 // See http://tools.ietf.org/html/rfc6749#section-6 for more information.
-                var scopes = principal.GetScopes().ToHashSet(StringComparer.Ordinal);
+                var scopes = principal.GetScopes();
                 if (scopes.Count is 0)
                 {
                     context.Logger.LogInformation(6094, SR.GetResourceString(SR.ID6094), Parameters.Scope);
@@ -2054,7 +2051,7 @@ public static partial class OpenIddictServerHandlers
             {
                 ArgumentNullException.ThrowIfNull(context);
 
-                if (context.Request.GetResources() is { IsDefaultOrEmpty: true })
+                if (context.Request.GetResources() is { IsEmpty: true })
                 {
                     return ValueTask.CompletedTask;
                 }
@@ -2073,7 +2070,7 @@ public static partial class OpenIddictServerHandlers
                     return ValueTask.CompletedTask;
                 }
 
-                var resources = principal.GetResources().ToHashSet(StringComparer.Ordinal);
+                var resources = principal.GetResources();
                 if (resources.Count is 0)
                 {
                     context.Logger.LogInformation(6094, SR.GetResourceString(SR.ID6094), Parameters.Resource);

@@ -205,7 +205,7 @@ public class AuthorizationController : Controller
                         .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                         .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                         .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                        .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                        .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
                 // Note: in this sample, the granted scopes match the requested scope
                 // but you may want to allow the user to uncheck specific scopes.
@@ -219,7 +219,7 @@ public class AuthorizationController : Controller
                 {
                     ApplicationId = await _applicationManager.GetIdAsync(application),
                     Principal = new ClaimsPrincipal(identity),
-                    Scopes = [.. request.GetScopes()],
+                    Scopes = [with(StringComparer.Ordinal), .. request.GetScopes()],
                     Subject = await _userManager.GetUserIdAsync(user),
                     Type = AuthorizationTypes.Permanent,
                 });
@@ -339,7 +339,7 @@ public class AuthorizationController : Controller
                 .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                 .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                 .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
         // Note: in this sample, the granted scopes match the requested scope
         // but you may want to allow the user to uncheck specific scopes.
@@ -353,7 +353,7 @@ public class AuthorizationController : Controller
         {
             ApplicationId = await _applicationManager.GetIdAsync(application),
             Principal = new ClaimsPrincipal(identity),
-            Scopes = [.. request.GetScopes()],
+            Scopes = [with(StringComparer.Ordinal), .. request.GetScopes()],
             Subject = await _userManager.GetUserIdAsync(user),
             Type = AuthorizationTypes.Permanent,
         });
@@ -463,7 +463,7 @@ public class AuthorizationController : Controller
                     .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                    .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                    .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
             // Note: in this sample, the granted scopes match the requested scope
             // but you may want to allow the user to uncheck specific scopes.
@@ -586,7 +586,7 @@ public class AuthorizationController : Controller
                     .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                    .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                    .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
             // Note: in this sample, the granted scopes match the requested scope
             // but you may want to allow the user to uncheck specific scopes.
@@ -640,7 +640,7 @@ public class AuthorizationController : Controller
                     .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                    .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                    .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
             identity.SetDestinations(GetDestinations);
 
@@ -702,7 +702,7 @@ public class AuthorizationController : Controller
                     .SetClaim(Claims.Email, await _userManager.GetEmailAsync(user))
                     .SetClaim(Claims.Name, await _userManager.GetUserNameAsync(user))
                     .SetClaim(Claims.PreferredUsername, await _userManager.GetUserNameAsync(user))
-                    .SetClaims(Claims.Role, [.. await _userManager.GetRolesAsync(user)]);
+                    .SetClaims(Claims.Role, [with(StringComparer.Ordinal), .. await _userManager.GetRolesAsync(user)]);
 
             // Note: IdentityModel doesn't support serializing ClaimsIdentity.Actor to the
             // standard "act" claim yet, which requires adding the "act" claim manually.

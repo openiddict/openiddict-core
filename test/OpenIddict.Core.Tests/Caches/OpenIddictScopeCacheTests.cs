@@ -116,7 +116,7 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scope, It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name");
         store.Setup(store => store.GetResourcesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 
@@ -146,7 +146,7 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scope, It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name");
         store.Setup(store => store.GetResourcesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 
@@ -224,7 +224,7 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scope, It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name");
         store.Setup(store => store.GetResourcesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 
@@ -254,7 +254,7 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scope, It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name");
         store.Setup(store => store.GetResourcesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 
@@ -284,22 +284,22 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scopes[0], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name-1");
         store.Setup(store => store.GetResourcesAsync(scopes[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetIdAsync(scopes[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-id-2");
         store.Setup(store => store.GetNameAsync(scopes[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name-2");
         store.Setup(store => store.GetResourcesAsync(scopes[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
-        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableArray<string>>(), It.IsAny<CancellationToken>()))
+        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
              .Returns(scopes.ToAsyncEnumerable());
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 
         // Act
-        var results = await cache.FindByNamesAsync(["scope-name-1", "scope-name-2"], CancellationToken.None).ToListAsync();
+        var results = await cache.FindByNamesAsync([with(StringComparer.Ordinal), "scope-name-1", "scope-name-2"], CancellationToken.None).ToListAsync();
 
         // Assert
         Assert.Equal(2, results.Count);
@@ -325,14 +325,14 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scopes[0], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name-1");
         store.Setup(store => store.GetResourcesAsync(scopes[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetIdAsync(scopes[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-id-2");
         store.Setup(store => store.GetNameAsync(scopes[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name-2");
         store.Setup(store => store.GetResourcesAsync(scopes[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.FindByResourceAsync("resource", It.IsAny<CancellationToken>()))
              .Returns(scopes.ToAsyncEnumerable());
@@ -379,7 +379,7 @@ public class OpenIddictScopeCacheTests
         store.Setup(store => store.GetNameAsync(scope, It.IsAny<CancellationToken>()))
              .ReturnsAsync("scope-name");
         store.Setup(store => store.GetResourcesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var cache = new OpenIddictScopeCache<OpenIddictScope>(options, store.Object);
 

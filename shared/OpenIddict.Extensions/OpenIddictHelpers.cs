@@ -24,32 +24,6 @@ namespace OpenIddict.Extensions;
 internal static class OpenIddictHelpers
 {
     /// <summary>
-    /// Determines whether the specified array contains at least one value present in the specified set.
-    /// </summary>
-    /// <typeparam name="T">The type of the elements.</typeparam>
-    /// <param name="array">The array.</param>
-    /// <param name="set">The set.</param>
-    /// <returns>
-    /// <see langword="true"/> if the specified array contains at least one
-    /// value present in the specified set, <see langword="false"/> otherwise.
-    /// </returns>
-    public static bool IncludesAnyFromSet<T>(IReadOnlyList<T> array, ISet<T> set)
-    {
-        ArgumentNullException.ThrowIfNull(set);
-
-        for (var index = 0; index < array.Count; index++)
-        {
-            var value = array[index];
-            if (set.Contains(value))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Determines whether the specified <paramref name="exception"/> is considered fatal.
     /// </summary>
     /// <param name="exception">The exception.</param>

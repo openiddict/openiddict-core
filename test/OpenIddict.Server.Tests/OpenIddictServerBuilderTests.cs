@@ -3328,7 +3328,7 @@ public class OpenIddictServerBuilderTests
         var options = GetOptions(services);
 
         // Assert
-        Assert.Equal(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"], options.UserCodeCharset);
+        Assert.Equal([with(StringComparer.Ordinal), "A", "B", "C", "D", "E", "F", "G", "H", "I", "J"], options.UserCodeCharset);
     }
 
     [Fact]

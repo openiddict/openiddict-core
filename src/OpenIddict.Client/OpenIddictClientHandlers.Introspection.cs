@@ -483,17 +483,17 @@ public static partial class OpenIddictClientHandlers
                 // Map the internal "oi_prst" claims from the standard "client_id" claim, if available.
                 context.Principal.SetPresenters(context.Principal.GetClaim(Claims.ClientId) switch
                 {
-                    string identifier when !string.IsNullOrEmpty(identifier) => [identifier],
+                    string identifier when !string.IsNullOrEmpty(identifier) => [with(StringComparer.Ordinal), identifier],
 
-                    _ => []
+                    _ => [with(StringComparer.Ordinal)]
                 });
 
                 // Map the internal "oi_scp" claims from the standard, space-separated "scope" claim, if available.
                 context.Principal.SetScopes(context.Principal.GetClaim(Claims.Scope) switch
                 {
-                    string scope => [.. scope.Split(Separators.Space, StringSplitOptions.RemoveEmptyEntries)],
+                    string scope => [with(StringComparer.Ordinal), .. scope.Split(Separators.Space, StringSplitOptions.RemoveEmptyEntries)],
 
-                    _ => []
+                    _ => [with(StringComparer.Ordinal)]
                 });
 
                 return ValueTask.CompletedTask;

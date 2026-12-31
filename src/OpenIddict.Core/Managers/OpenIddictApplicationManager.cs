@@ -385,7 +385,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
             await foreach (var application in applications.WithCancellation(cancellationToken))
             {
                 var uris = await Store.GetPostLogoutRedirectUrisAsync(application, cancellationToken);
-                if (uris.Contains(uri, StringComparer.Ordinal))
+                if (uris.WithComparer(StringComparer.Ordinal).Contains(uri))
                 {
                     yield return application;
                 }
@@ -424,7 +424,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
             await foreach (var application in applications.WithCancellation(cancellationToken))
             {
                 var uris = await Store.GetRedirectUrisAsync(application, cancellationToken);
-                if (uris.Contains(uri, StringComparer.Ordinal))
+                if (uris.WithComparer(StringComparer.Ordinal).Contains(uri))
                 {
                     yield return application;
                 }
@@ -694,9 +694,9 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the permissions associated with the application.
+    /// whose result returns an unordered set of the permissions associated with the application.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetPermissionsAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(
         TApplication application, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(application);
@@ -711,9 +711,9 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the post_logout_redirect_uri associated with the application.
+    /// whose result returns an unordered set of the post-logout redirect URIs associated with the application.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(
         TApplication application, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(application);
@@ -808,9 +808,9 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the redirect_uri associated with the application.
+    /// whose result returns an unordered set of the redirect URIs associated with the application.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(
         TApplication application, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(application);
@@ -825,9 +825,9 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the requirements associated with the application.
+    /// whose result returns an unordered set of the requirements associated with the application.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetRequirementsAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(
         TApplication application, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(application);
@@ -955,7 +955,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         ArgumentNullException.ThrowIfNull(application);
         ArgumentException.ThrowIfNullOrEmpty(permission);
 
-        return (await GetPermissionsAsync(application, cancellationToken)).Contains(permission, StringComparer.Ordinal);
+        return (await GetPermissionsAsync(application, cancellationToken)).WithComparer(StringComparer.Ordinal).Contains(permission);
     }
 
     /// <summary>
@@ -971,7 +971,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         ArgumentNullException.ThrowIfNull(application);
         ArgumentException.ThrowIfNullOrEmpty(requirement);
 
-        return (await GetRequirementsAsync(application, cancellationToken)).Contains(requirement, StringComparer.Ordinal);
+        return (await GetRequirementsAsync(application, cancellationToken)).WithComparer(StringComparer.Ordinal).Contains(requirement);
     }
 
     /// <summary>
@@ -1040,14 +1040,14 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         await Store.SetClientTypeAsync(application, descriptor.ClientType, cancellationToken);
         await Store.SetConsentTypeAsync(application, descriptor.ConsentType, cancellationToken);
         await Store.SetDisplayNameAsync(application, descriptor.DisplayName, cancellationToken);
-        await Store.SetDisplayNamesAsync(application, descriptor.DisplayNames.ToImmutableDictionary(), cancellationToken);
+        await Store.SetDisplayNamesAsync(application, descriptor.DisplayNames.ToImmutableDictionary(EqualityComparer<CultureInfo>.Default), cancellationToken);
         await Store.SetJsonWebKeySetAsync(application, descriptor.JsonWebKeySet, cancellationToken);
-        await Store.SetPermissionsAsync(application, descriptor.Permissions.ToImmutableArray(), cancellationToken);
-        await Store.SetPostLogoutRedirectUrisAsync(application, [.. descriptor.PostLogoutRedirectUris.Select(uri => uri.OriginalString)], cancellationToken);
-        await Store.SetPropertiesAsync(application, descriptor.Properties.ToImmutableDictionary(), cancellationToken);
-        await Store.SetRedirectUrisAsync(application, [.. descriptor.RedirectUris.Select(uri => uri.OriginalString)], cancellationToken);
-        await Store.SetRequirementsAsync(application, [.. descriptor.Requirements], cancellationToken);
-        await Store.SetSettingsAsync(application, descriptor.Settings.ToImmutableDictionary(), cancellationToken);
+        await Store.SetPermissionsAsync(application, [with(StringComparer.Ordinal), .. descriptor.Permissions], cancellationToken);
+        await Store.SetPostLogoutRedirectUrisAsync(application, [with(StringComparer.Ordinal), .. descriptor.PostLogoutRedirectUris.Select(uri => uri.OriginalString)], cancellationToken);
+        await Store.SetPropertiesAsync(application, [with(StringComparer.Ordinal), .. descriptor.Properties], cancellationToken);
+        await Store.SetRedirectUrisAsync(application, [with(StringComparer.Ordinal), .. descriptor.RedirectUris.Select(uri => uri.OriginalString)], cancellationToken);
+        await Store.SetRequirementsAsync(application, [with(StringComparer.Ordinal), .. descriptor.Requirements], cancellationToken);
+        await Store.SetSettingsAsync(application, [with(StringComparer.Ordinal), .. descriptor.Settings], cancellationToken);
     }
 
     /// <summary>
@@ -1568,7 +1568,7 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
 
 #if NET
         var uris = await GetRedirectUrisAsync(application, cancellationToken);
-        if (uris.IsDefaultOrEmpty)
+        if (uris.IsEmpty)
         {
             Logger.LogInformation(6285, SR.GetResourceString(SR.ID6285), await GetClientIdAsync(application, cancellationToken));
 
@@ -1602,9 +1602,9 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
 
             // By default, OpenIddict requires that certificates issued by PKIs be valid for one of the domains
             // used in redirect URIs. Implementations that need a different logic can override this method.
-            for (var index = 0; index < uris.Length; index++)
+            foreach (var address in uris)
             {
-                if (Uri.TryCreate(uris[index], UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri) &&
+                if (Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && !OpenIddictHelpers.IsImplicitFileUri(uri) &&
                     uri.HostNameType is UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6 &&
                     certificate.MatchesHostname(hostname: uri.IdnHost, allowWildcards: true, allowCommonName: true))
                 {
@@ -2062,11 +2062,11 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         => GetLocalizedDisplayNameAsync((TApplication) application, culture, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictApplicationManager.GetPermissionsAsync(object application, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictApplicationManager.GetPermissionsAsync(object application, CancellationToken cancellationToken)
         => GetPermissionsAsync((TApplication) application, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictApplicationManager.GetPostLogoutRedirectUrisAsync(object application, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictApplicationManager.GetPostLogoutRedirectUrisAsync(object application, CancellationToken cancellationToken)
         => GetPostLogoutRedirectUrisAsync((TApplication) application, cancellationToken);
 
     /// <inheritdoc/>
@@ -2078,11 +2078,11 @@ public class OpenIddictApplicationManager<TApplication> : IOpenIddictApplication
         => GetPublicKeyInfrastructureTlsClientAuthenticationPolicyAsync((TApplication) application, policy, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictApplicationManager.GetRedirectUrisAsync(object application, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictApplicationManager.GetRedirectUrisAsync(object application, CancellationToken cancellationToken)
         => GetRedirectUrisAsync((TApplication) application, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictApplicationManager.GetRequirementsAsync(object application, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictApplicationManager.GetRequirementsAsync(object application, CancellationToken cancellationToken)
         => GetRequirementsAsync((TApplication) application, cancellationToken);
 
     /// <inheritdoc/>

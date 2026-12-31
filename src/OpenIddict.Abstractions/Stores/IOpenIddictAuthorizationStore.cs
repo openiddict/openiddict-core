@@ -65,7 +65,7 @@ public interface IOpenIddictAuthorizationStore<TAuthorization> where TAuthorizat
     /// <returns>The authorizations corresponding to the criteria.</returns>
     IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, CancellationToken cancellationToken);
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the list of authorizations corresponding to the specified application identifier.
@@ -161,9 +161,9 @@ public interface IOpenIddictAuthorizationStore<TAuthorization> where TAuthorizat
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns the scopes associated with the specified authorization.
+    /// whose result returns an unordered set of the scopes associated with the specified authorization.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the status associated with an authorization.
@@ -305,7 +305,7 @@ public interface IOpenIddictAuthorizationStore<TAuthorization> where TAuthorizat
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
     ValueTask SetScopesAsync(TAuthorization authorization,
-        ImmutableArray<string> scopes, CancellationToken cancellationToken);
+        ImmutableHashSet<string> scopes, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the status associated with an authorization.

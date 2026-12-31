@@ -330,6 +330,41 @@ public class OpenIddictResourceManagerTests
     }
 
     [Fact]
+    public void FindByNamesAsync_ThrowsAnExceptionForNullNames()
+    {
+        // Arrange
+        var manager = new OpenIddictResourceManager<CustomResource>(
+            Mock.Of<IOpenIddictResourceCache<CustomResource>>(), Mock.Of<ILogger<OpenIddictResourceManager<CustomResource>>>(),
+            Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(), Mock.Of<IOpenIddictResourceStore<CustomResource>>());
+
+        // Act and assert
+        Assert.Equal("names", Assert.Throws<ArgumentNullException>(() => manager.FindByNamesAsync(null!)).ParamName);
+    }
+
+    [Fact]
+    public async Task FindByNamesAsync_UsesOrdinalFilteringWithCustomSetComparer()
+    {
+        // Arrange
+        var matching = new CustomResource();
+        var differentCase = new CustomResource();
+        var store = new Mock<IOpenIddictResourceStore<CustomResource>>();
+        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(new[] { matching, differentCase }.ToAsyncEnumerable());
+        store.Setup(store => store.GetNameAsync(matching, It.IsAny<CancellationToken>())).ReturnsAsync("resource");
+        store.Setup(store => store.GetNameAsync(differentCase, It.IsAny<CancellationToken>())).ReturnsAsync("RESOURCE");
+        var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(
+            mock => mock.CurrentValue == new OpenIddictCoreOptions { DisableEntityCaching = true });
+        var manager = new OpenIddictResourceManager<CustomResource>(
+            Mock.Of<IOpenIddictResourceCache<CustomResource>>(), Mock.Of<ILogger<OpenIddictResourceManager<CustomResource>>>(), options, store.Object);
+
+        // Act
+        var result = await manager.FindByNamesAsync([with(StringComparer.OrdinalIgnoreCase), "resource"]).ToListAsync();
+
+        // Assert
+        Assert.Same(matching, Assert.Single(result));
+    }
+
+    [Fact]
     public async Task FindByNamesAsync_ReturnsEmptyWhenNoResourcesMatch()
     {
         // Arrange
@@ -339,8 +374,8 @@ public class OpenIddictResourceManagerTests
             mock => mock.CurrentValue == new OpenIddictCoreOptions());
         var store = Mock.Of<IOpenIddictResourceStore<CustomResource>>();
 
-        cache.Setup(cache => cache.FindByNamesAsync(It.IsAny<ImmutableArray<string>>(), It.IsAny<CancellationToken>()))
-             .Returns((ImmutableArray<string> names, CancellationToken cancellationToken) =>
+        cache.Setup(cache => cache.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
+             .Returns((ImmutableHashSet<string> names, CancellationToken cancellationToken) =>
              {
                  return Enumerable.Empty<CustomResource>().ToAsyncEnumerable();
              });
@@ -349,7 +384,7 @@ public class OpenIddictResourceManagerTests
 
         // Act
         var results = new List<CustomResource>();
-        await foreach (var resource in manager.FindByNamesAsync(["resource1", "resource2"]))
+        await foreach (var resource in manager.FindByNamesAsync([with(StringComparer.Ordinal), "resource1", "resource2"]))
         {
             results.Add(resource);
         }
@@ -536,7 +571,7 @@ public class OpenIddictResourceManagerTests
         var store = new Mock<IOpenIddictResourceStore<CustomResource>>();
 
         store.Setup(store => store.GetDescriptionsAsync(resource, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English description")
                  .Add(CultureInfo.GetCultureInfo("fr-FR"), "Description française"));
 
@@ -560,7 +595,7 @@ public class OpenIddictResourceManagerTests
         var store = new Mock<IOpenIddictResourceStore<CustomResource>>();
 
         store.Setup(store => store.GetDescriptionsAsync(resource, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English description"));
 
         store.Setup(store => store.GetDescriptionAsync(resource, It.IsAny<CancellationToken>()))
@@ -604,7 +639,7 @@ public class OpenIddictResourceManagerTests
         var store = new Mock<IOpenIddictResourceStore<CustomResource>>();
 
         store.Setup(store => store.GetDisplayNamesAsync(resource, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English name")
                  .Add(CultureInfo.GetCultureInfo("fr-FR"), "Nom fran�ais"));
 

@@ -71,7 +71,11 @@ public class OpenIddictExtensionsTests
         };
 
         // Act and assert
-        Assert.Equal<IEnumerable<string>>(["Contoso", "Fabrikam"], request.GetAudiences());
+        var audiences = request.GetAudiences();
+        Assert.Same(StringComparer.Ordinal, audiences.KeyComparer);
+        Assert.Equal(["Contoso", "Fabrikam"],
+            audiences.OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Same(StringComparer.Ordinal, new OpenIddictRequest().GetAudiences().KeyComparer);
     }
 
     [Fact]
@@ -107,7 +111,8 @@ public class OpenIddictExtensionsTests
         };
 
         // Act and assert
-        Assert.Equal(values, request.GetPromptValues(), StringComparer.Ordinal);
+        Assert.Equal(values.OrderBy(value => value, StringComparer.Ordinal),
+            request.GetPromptValues().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -132,7 +137,11 @@ public class OpenIddictExtensionsTests
         };
 
         // Act and assert
-        Assert.Equal<IEnumerable<string>>(["urn:contoso", "urn:fabrikam"], request.GetResources());
+        var resources = request.GetResources();
+        Assert.Same(StringComparer.Ordinal, resources.KeyComparer);
+        Assert.Equal(["urn:contoso", "urn:fabrikam"],
+            resources.OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Same(StringComparer.Ordinal, new OpenIddictRequest().GetResources().KeyComparer);
     }
 
     [Fact]
@@ -168,7 +177,8 @@ public class OpenIddictExtensionsTests
         };
 
         // Act and assert
-        Assert.Equal(values, request.GetResponseTypes(), StringComparer.Ordinal);
+        Assert.Equal(values.OrderBy(value => value, StringComparer.Ordinal),
+            request.GetResponseTypes().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -203,7 +213,10 @@ public class OpenIddictExtensionsTests
         };
 
         // Act and assert
-        Assert.Equal(scopes, request.GetScopes(), StringComparer.Ordinal);
+        var result = request.GetScopes();
+        Assert.Same(StringComparer.Ordinal, result.KeyComparer);
+        Assert.Equal(scopes.OrderBy(value => value, StringComparer.Ordinal),
+            result.OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -1091,7 +1104,22 @@ public class OpenIddictExtensionsTests
         claim.Properties[Properties.Destinations] = destination!;
 
         // Act and assert
-        Assert.Equal(destinations, claim.GetDestinations(), StringComparer.Ordinal);
+        Assert.Equal(destinations.OrderBy(value => value, StringComparer.Ordinal),
+            claim.GetDestinations().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Claim_GetDestinations_EmptySetUsesCaseInsensitiveComparer()
+    {
+        // Arrange
+        var claim = new Claim(Claims.Name, "Bob");
+
+        // Act
+        var destinations = claim.GetDestinations().Add("access_token").Add("ACCESS_TOKEN");
+
+        // Assert
+        Assert.Single(destinations);
+        Assert.Contains("ACCESS_TOKEN", destinations);
     }
 
     [Fact]
@@ -1136,7 +1164,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var claim = new Claim(Claims.Name, "Bob le Bricoleur");
-        claim.SetDestinations(["destination1", "destination2", "destination3"]);
+        claim.SetDestinations([with(StringComparer.OrdinalIgnoreCase), "destination1", "destination2", "destination3"]);
 
         // Act
         var hasDestination = claim.HasDestination("destination2");
@@ -1173,6 +1201,30 @@ public class OpenIddictExtensionsTests
         Assert.Empty(claim.Properties);
     }
 
+    [Fact]
+    public void Claim_SetDestinations_AcceptsExpandedAndEnumerableArguments()
+    {
+        // Arrange
+        var claim = new Claim(Claims.Name, "Bob");
+
+        // Act and assert
+        claim.SetDestinations("access_token", "ACCESS_TOKEN", "id_token");
+        Assert.Equal(2, claim.GetDestinations().Count);
+        Assert.True(claim.HasDestination("access_token"));
+        Assert.True(claim.HasDestination("id_token"));
+
+        IEnumerable<string> destinations = new[] { "id_token" }.Where(static value => value.Length > 0);
+        claim.SetDestinations(destinations);
+        Assert.Equal("id_token", Assert.Single(claim.GetDestinations()));
+
+        claim.SetDestinations((IEnumerable<string>?) null);
+        Assert.DoesNotContain(Properties.Destinations, claim.Properties);
+
+        claim.SetDestinations("access_token");
+        claim.SetDestinations();
+        Assert.DoesNotContain(Properties.Destinations, claim.Properties);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -1186,6 +1238,20 @@ public class OpenIddictExtensionsTests
 
         Assert.Equal("destinations", exception.ParamName);
         Assert.StartsWith(SR.GetResourceString(SR.ID0182), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Claim_SetDestinationsWithSet_RejectsInvalidValuesWithoutChangingProperty()
+    {
+        // Arrange
+        var claim = new Claim(Claims.Name, "Bob");
+        claim.SetDestinations("access_token");
+        ImmutableHashSet<string> destinations = [with(StringComparer.Ordinal), "id_token", ""];
+
+        // Act and assert
+        var exception = Assert.Throws<ArgumentException>(() => claim.SetDestinations(destinations));
+        Assert.Equal("destinations", exception.ParamName);
+        Assert.Equal(@"[""access_token""]", claim.Properties[Properties.Destinations]);
     }
 
     [Theory]
@@ -1202,7 +1268,10 @@ public class OpenIddictExtensionsTests
         claim.SetDestinations(destinations);
 
         // Assert
-        Assert.Equal(destination, claim.Properties[Properties.Destinations]);
+        var expected = JsonSerializer.Deserialize<string[]>(destination)!;
+        var actual = JsonSerializer.Deserialize<string[]>(claim.Properties[Properties.Destinations])!;
+        Assert.Equal(expected.OrderBy(value => value, StringComparer.Ordinal),
+            actual.OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -1259,8 +1328,10 @@ public class OpenIddictExtensionsTests
 
         // Assert
         Assert.Equal(2, destinations.Count);
-        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. destinations[Claims.Name]]);
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken],
+            [.. destinations[Claims.Name].OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal<string[]>([Destinations.IdentityToken], [.. destinations[Claims.Email]]);
+        Assert.Contains("ACCESS_TOKEN", destinations[Claims.Name]);
     }
 
     [Fact]
@@ -1293,8 +1364,10 @@ public class OpenIddictExtensionsTests
 
         // Assert
         Assert.Equal(2, destinations.Count);
-        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. destinations[Claims.Name]]);
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken],
+            [.. destinations[Claims.Name].OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal<string[]>([Destinations.IdentityToken], [.. destinations[Claims.Email]]);
+        Assert.Contains("ACCESS_TOKEN", destinations[Claims.Name]);
     }
 
     [Fact]
@@ -1326,7 +1399,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        var destinations = (ImmutableDictionary<string, ImmutableArray<string>>) null!;
+        var destinations = (ImmutableDictionary<string, ImmutableHashSet<string>>) null!;
 
         // Act and assert
         var exception = Assert.Throws<ArgumentNullException>(() => identity.SetDestinations(destinations));
@@ -1339,7 +1412,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        var destinations = (ImmutableDictionary<string, ImmutableArray<string>>) null!;
+        var destinations = (ImmutableDictionary<string, ImmutableHashSet<string>>) null!;
 
         // Act and assert
         var exception = Assert.Throws<ArgumentNullException>(() => principal.SetDestinations(destinations));
@@ -1360,16 +1433,17 @@ public class OpenIddictExtensionsTests
 
         var identity = new ClaimsIdentity(claims);
 
-        var destinations = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
-        destinations.Add(Claims.Name, [Destinations.AccessToken, Destinations.IdentityToken]);
-        destinations.Add(Claims.Email, [Destinations.IdentityToken]);
-        destinations.Add(Claims.Nonce, []);
+        var destinations = ImmutableDictionary.CreateBuilder<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
+        destinations.Add(Claims.Name, [with(StringComparer.OrdinalIgnoreCase), Destinations.AccessToken, Destinations.IdentityToken]);
+        destinations.Add(Claims.Email, [with(StringComparer.OrdinalIgnoreCase), Destinations.IdentityToken]);
+        destinations.Add(Claims.Nonce, [with(StringComparer.OrdinalIgnoreCase)]);
 
         // Act
         identity.SetDestinations(destinations.ToImmutable());
 
         // Assert
-        Assert.Equal(@"[""access_token"",""id_token""]", identity.FindFirst(Claims.Name)!.Properties[Properties.Destinations]);
+        var values = JsonSerializer.Deserialize<string[]>(identity.FindFirst(Claims.Name)!.Properties[Properties.Destinations])!;
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. values.OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal(@"[""id_token""]", identity.FindFirst(Claims.Email)!.Properties[Properties.Destinations]);
         Assert.DoesNotContain(Properties.Destinations, identity.FindFirst(Claims.Nonce)!.Properties);
     }
@@ -1387,16 +1461,17 @@ public class OpenIddictExtensionsTests
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
 
-        var destinations = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
-        destinations.Add(Claims.Name, [Destinations.AccessToken, Destinations.IdentityToken]);
-        destinations.Add(Claims.Email, [Destinations.IdentityToken]);
-        destinations.Add(Claims.Nonce, []);
+        var destinations = ImmutableDictionary.CreateBuilder<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
+        destinations.Add(Claims.Name, [with(StringComparer.OrdinalIgnoreCase), Destinations.AccessToken, Destinations.IdentityToken]);
+        destinations.Add(Claims.Email, [with(StringComparer.OrdinalIgnoreCase), Destinations.IdentityToken]);
+        destinations.Add(Claims.Nonce, [with(StringComparer.OrdinalIgnoreCase)]);
 
         // Act
         principal.SetDestinations(destinations.ToImmutable());
 
         // Assert
-        Assert.Equal(@"[""access_token"",""id_token""]", principal.FindFirst(Claims.Name)!.Properties[Properties.Destinations]);
+        var values = JsonSerializer.Deserialize<string[]>(principal.FindFirst(Claims.Name)!.Properties[Properties.Destinations])!;
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. values.OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal(@"[""id_token""]", principal.FindFirst(Claims.Email)!.Properties[Properties.Destinations]);
         Assert.DoesNotContain(Properties.Destinations, principal.FindFirst(Claims.Nonce)!.Properties);
     }
@@ -1474,7 +1549,8 @@ public class OpenIddictExtensionsTests
         });
 
         // Assert
-        Assert.Equal(@"[""access_token"",""id_token""]", identity.FindFirst(Claims.Name)!.Properties[Properties.Destinations]);
+        var values = JsonSerializer.Deserialize<string[]>(identity.FindFirst(Claims.Name)!.Properties[Properties.Destinations])!;
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. values.OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal(@"[""id_token""]", identity.FindFirst(Claims.Email)!.Properties[Properties.Destinations]);
         Assert.DoesNotContain(Properties.Destinations, identity.FindFirst(Claims.Nonce)!.Properties);
     }
@@ -1502,7 +1578,8 @@ public class OpenIddictExtensionsTests
         });
 
         // Assert
-        Assert.Equal(@"[""access_token"",""id_token""]", principal.FindFirst(Claims.Name)!.Properties[Properties.Destinations]);
+        var values = JsonSerializer.Deserialize<string[]>(principal.FindFirst(Claims.Name)!.Properties[Properties.Destinations])!;
+        Assert.Equal<string[]>([Destinations.AccessToken, Destinations.IdentityToken], [.. values.OrderBy(value => value, StringComparer.Ordinal)]);
         Assert.Equal(@"[""id_token""]", principal.FindFirst(Claims.Email)!.Properties[Properties.Destinations]);
         Assert.DoesNotContain(Properties.Destinations, principal.FindFirst(Claims.Nonce)!.Properties);
     }
@@ -2345,13 +2422,78 @@ public class OpenIddictExtensionsTests
     }
 
     [Fact]
+    public void ClaimsIdentity_AddClaimsWithEnumerable_AddsDistinctValues()
+    {
+        // Arrange
+        var identity = new ClaimsIdentity();
+        IEnumerable<string> values = new[] { "second", "SECOND", "second" }.Where(value => value.Length > 0);
+
+        // Act
+        Assert.Same(identity, identity.AddClaims("type", "first", "first"));
+        identity.AddClaims("type", values);
+        identity.AddClaims("type");
+
+        // Assert
+        var claims = identity.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
+        Assert.Equal<string[]>(["SECOND", "first", "second"], [.. claims.Select(claim => claim.Value)]);
+        Assert.All(claims, claim => Assert.Equal(ClaimsIdentity.DefaultIssuer, claim.Issuer));
+    }
+
+    [Fact]
+    public void ClaimsPrincipal_AddClaimsWithEnumerable_AddsDistinctValues()
+    {
+        // Arrange
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        IEnumerable<string> values = new[] { "second", "SECOND", "second" }.Where(value => value.Length > 0);
+
+        // Act
+        Assert.Same(principal, principal.AddClaims("type", "first", "first"));
+        principal.AddClaims("type", values);
+        principal.AddClaims("type");
+
+        // Assert
+        var claims = principal.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
+        Assert.Equal<string[]>(["SECOND", "first", "second"], [.. claims.Select(claim => claim.Value)]);
+        Assert.All(claims, claim => Assert.Equal(ClaimsIdentity.DefaultIssuer, claim.Issuer));
+    }
+
+    [Fact]
+    public void AddClaimsWithEnumerable_ValidatesArguments()
+    {
+        // Arrange
+        var identity = new ClaimsIdentity();
+        var principal = new ClaimsPrincipal(identity);
+        IEnumerable<string> values = ["value"];
+
+        // Act and assert
+        Assert.Equal("identity", Assert.Throws<ArgumentNullException>(() => ((ClaimsIdentity) null!).AddClaims("type", values)).ParamName);
+        Assert.Equal("principal", Assert.Throws<ArgumentNullException>(() => ((ClaimsPrincipal) null!).AddClaims("type", values)).ParamName);
+        Assert.Equal("type", Assert.Throws<ArgumentException>(() => identity.AddClaims("", values)).ParamName);
+        Assert.Equal("type", Assert.Throws<ArgumentException>(() => principal.AddClaims("", values)).ParamName);
+        Assert.Equal("values", Assert.Throws<ArgumentNullException>(() => identity.AddClaims("type", (IEnumerable<string>) null!)).ParamName);
+        Assert.Equal("values", Assert.Throws<ArgumentNullException>(() => principal.AddClaims("type", (IEnumerable<string>) null!)).ParamName);
+        Assert.Equal("principal", Assert.Throws<ArgumentException>(() => new ClaimsPrincipal().AddClaims("type", values)).ParamName);
+    }
+
+    [Fact]
+    public void ClaimsPrincipal_AddClaimsWithSet_ThrowsAnExceptionForNullValuesBeforeCheckingIdentity()
+    {
+        var principal = new ClaimsPrincipal();
+
+        var exception = Assert.Throws<ArgumentNullException>(
+            () => principal.AddClaims("type", (ImmutableHashSet<string>) null!));
+
+        Assert.Equal("values", exception.ParamName);
+    }
+
+    [Fact]
     public void ClaimsIdentity_AddClaimsWithArray_ThrowsAnExceptionForNullIdentity()
     {
         // Arrange
         var identity = (ClaimsIdentity) null!;
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentNullException>(() => identity.AddClaims("type", []));
+        var exception = Assert.Throws<ArgumentNullException>(() => identity.AddClaims("type", [with(StringComparer.Ordinal)]));
 
         Assert.Equal("identity", exception.ParamName);
     }
@@ -2363,7 +2505,7 @@ public class OpenIddictExtensionsTests
         var principal = (ClaimsPrincipal) null!;
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentNullException>(() => principal.AddClaims("type", []));
+        var exception = Assert.Throws<ArgumentNullException>(() => principal.AddClaims("type", [with(StringComparer.Ordinal)]));
 
         Assert.Equal("principal", exception.ParamName);
     }
@@ -2375,7 +2517,7 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal();
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentException>(() => principal.AddClaims("type", ["value1", "value2"]));
+        var exception = Assert.Throws<ArgumentException>(() => principal.AddClaims("type", [with(StringComparer.Ordinal), "value1", "value2"]));
 
         Assert.Equal("principal", exception.ParamName);
         Assert.StartsWith(SR.GetResourceString(SR.ID0286), exception.Message, StringComparison.Ordinal);
@@ -2390,7 +2532,7 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act and assert
-        var exception = Assert.ThrowsAny<ArgumentException>(() => identity.AddClaims(type!, []));
+        var exception = Assert.ThrowsAny<ArgumentException>(() => identity.AddClaims(type!, [with(StringComparer.Ordinal)]));
 
         Assert.Equal("type", exception.ParamName);
     }
@@ -2404,7 +2546,7 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act and assert
-        var exception = Assert.ThrowsAny<ArgumentException>(() => principal.AddClaims(type!, []));
+        var exception = Assert.ThrowsAny<ArgumentException>(() => principal.AddClaims(type!, [with(StringComparer.Ordinal)]));
 
         Assert.Equal("type", exception.ParamName);
     }
@@ -2416,10 +2558,10 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act
-        identity.AddClaims("type", ["value1", "value2"], "issuer");
+        identity.AddClaims("type", [with(StringComparer.Ordinal), "value1", "value2"], "issuer");
 
         // Assert
-        var claims = identity.FindAll("type").ToArray();
+        var claims = identity.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
         Assert.Equal(2, claims.Length);
         Assert.Equal("value1", claims[0].Value);
         Assert.Equal(ClaimValueTypes.String, claims[0].ValueType);
@@ -2436,10 +2578,10 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        principal.AddClaims("type", ["value1", "value2"], "issuer");
+        principal.AddClaims("type", [with(StringComparer.Ordinal), "value1", "value2"], "issuer");
 
         // Assert
-        var claims = principal.FindAll("type").ToArray();
+        var claims = principal.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
         Assert.Equal(2, claims.Length);
         Assert.Equal("value1", claims[0].Value);
         Assert.Equal(ClaimValueTypes.String, claims[0].ValueType);
@@ -2456,10 +2598,10 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act
-        identity.AddClaims("TYPE", ["value1", "value2"]);
+        identity.AddClaims("TYPE", [with(StringComparer.Ordinal), "value1", "value2"]);
 
         // Assert
-        Assert.Equal<string>(["value1", "value2"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["value1", "value2"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -2469,10 +2611,10 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        principal.AddClaims("TYPE", ["value1", "value2"]);
+        principal.AddClaims("TYPE", [with(StringComparer.Ordinal), "value1", "value2"]);
 
         // Assert
-        Assert.Equal<string>(["value1", "value2"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["value1", "value2"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -2629,7 +2771,7 @@ public class OpenIddictExtensionsTests
         identity.AddClaims("TYPE", JsonSerializer.Deserialize<JsonElement>(@"[""Fabrikam"",""Contoso""]"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -2642,7 +2784,7 @@ public class OpenIddictExtensionsTests
         principal.AddClaims("TYPE", JsonSerializer.Deserialize<JsonElement>(@"[""Fabrikam"",""Contoso""]"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -2795,7 +2937,7 @@ public class OpenIddictExtensionsTests
         identity.AddClaims("TYPE", new JsonArray(["Fabrikam", "Contoso"]));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -2808,7 +2950,7 @@ public class OpenIddictExtensionsTests
         principal.AddClaims("TYPE", new JsonArray(["Fabrikam", "Contoso"]));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -3001,7 +3143,8 @@ public class OpenIddictExtensionsTests
         identity.AddClaim(new Claim(Claims.Scope, Scopes.Profile));
 
         // Act and assert
-        Assert.Equal([Scopes.OpenId, Scopes.Profile], identity.GetClaims(Claims.Scope), StringComparer.Ordinal);
+        Assert.Equal([Scopes.OpenId, Scopes.Profile],
+            identity.GetClaims(Claims.Scope).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -3016,7 +3159,8 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(identity);
 
         // Act and assert
-        Assert.Equal([Scopes.OpenId, Scopes.Profile], principal.GetClaims(Claims.Scope), StringComparer.Ordinal);
+        Assert.Equal([Scopes.OpenId, Scopes.Profile],
+            principal.GetClaims(Claims.Scope).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -3029,12 +3173,12 @@ public class OpenIddictExtensionsTests
 
         // Act and assert
         var claims = identity.GetClaims("array_claim");
-        Assert.Equal(5, claims.Length);
-        Assert.Equal("value1", claims[0]);
-        Assert.Equal("value2", claims[1]);
-        Assert.Equal("42", claims[2]);
-        Assert.Equal("""["value1", "value2"]""", claims[3]);
-        Assert.Equal("""{"property": "value"}""", claims[4]);
+        Assert.Equal(5, claims.Count);
+        Assert.Contains("value1", claims);
+        Assert.Contains("value2", claims);
+        Assert.Contains("42", claims);
+        Assert.Contains("""["value1", "value2"]""", claims);
+        Assert.Contains("""{"property": "value"}""", claims);
     }
 
     [Fact]
@@ -3049,12 +3193,12 @@ public class OpenIddictExtensionsTests
 
         // Act and assert
         var claims = principal.GetClaims("array_claim");
-        Assert.Equal(5, claims.Length);
-        Assert.Equal("value1", claims[0]);
-        Assert.Equal("value2", claims[1]);
-        Assert.Equal("42", claims[2]);
-        Assert.Equal("""["value1", "value2"]""", claims[3]);
-        Assert.Equal("""{"property": "value"}""", claims[4]);
+        Assert.Equal(5, claims.Count);
+        Assert.Contains("value1", claims);
+        Assert.Contains("value2", claims);
+        Assert.Contains("42", claims);
+        Assert.Contains("""["value1", "value2"]""", claims);
+        Assert.Contains("""{"property": "value"}""", claims);
     }
 
     [Fact]
@@ -4265,13 +4409,74 @@ public class OpenIddictExtensionsTests
     }
 
     [Fact]
+    public void ClaimsIdentity_SetClaimsWithEnumerable_ReplacesDistinctValues()
+    {
+        // Arrange
+        var identity = new ClaimsIdentity();
+        identity.AddClaim("type", "old");
+        identity.AddClaim("other", "preserved");
+        IEnumerable<string> values = new[] { "second", "SECOND", "second" }.Where(value => value.Length > 0);
+
+        // Act and assert
+        Assert.Same(identity, identity.SetClaims("type", "first", "first"));
+        Assert.Equal("first", Assert.Single(identity.FindAll("type")).Value);
+        identity.SetClaims("type", values);
+        var claims = identity.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
+        Assert.Equal<string[]>(["SECOND", "second"], [.. claims.Select(claim => claim.Value)]);
+        Assert.All(claims, claim => Assert.Equal(ClaimsIdentity.DefaultIssuer, claim.Issuer));
+        Assert.Equal("preserved", identity.GetClaim("other"));
+        identity.SetClaims("type");
+        Assert.Empty(identity.FindAll("type"));
+    }
+
+    [Fact]
+    public void ClaimsPrincipal_SetClaimsWithEnumerable_ReplacesDistinctValues()
+    {
+        // Arrange
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        principal.AddClaim("type", "old");
+        principal.AddClaim("other", "preserved");
+        IEnumerable<string> values = new[] { "second", "SECOND", "second" }.Where(value => value.Length > 0);
+
+        // Act and assert
+        Assert.Same(principal, principal.SetClaims("type", "first", "first"));
+        Assert.Equal("first", Assert.Single(principal.FindAll("type")).Value);
+        principal.SetClaims("type", values);
+        var claims = principal.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
+        Assert.Equal<string[]>(["SECOND", "second"], [.. claims.Select(claim => claim.Value)]);
+        Assert.All(claims, claim => Assert.Equal(ClaimsIdentity.DefaultIssuer, claim.Issuer));
+        Assert.Equal("preserved", principal.GetClaim("other"));
+        principal.SetClaims("type");
+        Assert.Empty(principal.FindAll("type"));
+    }
+
+    [Fact]
+    public void SetClaimsWithEnumerable_ValidatesArgumentsWithoutRemovingClaims()
+    {
+        // Arrange
+        var identity = new ClaimsIdentity();
+        identity.AddClaim("type", "preserved");
+        var principal = new ClaimsPrincipal(identity);
+        IEnumerable<string> values = ["value"];
+
+        // Act and assert
+        Assert.Equal("identity", Assert.Throws<ArgumentNullException>(() => ((ClaimsIdentity) null!).SetClaims("type", values)).ParamName);
+        Assert.Equal("principal", Assert.Throws<ArgumentNullException>(() => ((ClaimsPrincipal) null!).SetClaims("type", values)).ParamName);
+        Assert.Equal("type", Assert.Throws<ArgumentException>(() => identity.SetClaims("", values)).ParamName);
+        Assert.Equal("type", Assert.Throws<ArgumentException>(() => principal.SetClaims("", values)).ParamName);
+        Assert.Equal("values", Assert.Throws<ArgumentNullException>(() => identity.SetClaims("type", (IEnumerable<string>) null!)).ParamName);
+        Assert.Equal("values", Assert.Throws<ArgumentNullException>(() => principal.SetClaims("type", (IEnumerable<string>) null!)).ParamName);
+        Assert.Equal("preserved", Assert.Single(identity.FindAll("type")).Value);
+    }
+
+    [Fact]
     public void ClaimsIdentity_SetClaimsWithArray_ThrowsAnExceptionForNullIdentity()
     {
         // Arrange
         var identity = (ClaimsIdentity) null!;
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentNullException>(() => identity.SetClaims("type", []));
+        var exception = Assert.Throws<ArgumentNullException>(() => identity.SetClaims("type", [with(StringComparer.Ordinal)]));
 
         Assert.Equal("identity", exception.ParamName);
     }
@@ -4283,7 +4488,7 @@ public class OpenIddictExtensionsTests
         var principal = (ClaimsPrincipal) null!;
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentNullException>(() => principal.SetClaims("type", []));
+        var exception = Assert.Throws<ArgumentNullException>(() => principal.SetClaims("type", [with(StringComparer.Ordinal)]));
 
         Assert.Equal("principal", exception.ParamName);
     }
@@ -4295,7 +4500,7 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal();
 
         // Act and assert
-        var exception = Assert.Throws<ArgumentException>(() => principal.SetClaims("type", ["value1", "value2"]));
+        var exception = Assert.Throws<ArgumentException>(() => principal.SetClaims("type", [with(StringComparer.Ordinal), "value1", "value2"]));
 
         Assert.Equal("principal", exception.ParamName);
         Assert.StartsWith(SR.GetResourceString(SR.ID0286), exception.Message, StringComparison.Ordinal);
@@ -4310,7 +4515,7 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act and assert
-        var exception = Assert.ThrowsAny<ArgumentException>(() => identity.SetClaims(type!, []));
+        var exception = Assert.ThrowsAny<ArgumentException>(() => identity.SetClaims(type!, [with(StringComparer.Ordinal)]));
 
         Assert.Equal("type", exception.ParamName);
     }
@@ -4324,7 +4529,7 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act and assert
-        var exception = Assert.ThrowsAny<ArgumentException>(() => principal.SetClaims(type!, []));
+        var exception = Assert.ThrowsAny<ArgumentException>(() => principal.SetClaims(type!, [with(StringComparer.Ordinal)]));
 
         Assert.Equal("type", exception.ParamName);
     }
@@ -4336,10 +4541,10 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act
-        identity.SetClaims("type", ["value1", "value2"], "issuer");
+        identity.SetClaims("type", [with(StringComparer.Ordinal), "value1", "value2"], "issuer");
 
         // Assert
-        var claims = identity.FindAll("type").ToArray();
+        var claims = identity.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
         Assert.Equal(2, claims.Length);
         Assert.Equal("value1", claims[0].Value);
         Assert.Equal(ClaimValueTypes.String, claims[0].ValueType);
@@ -4356,10 +4561,11 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        principal.SetClaims("type", ["value1", "value2"], "issuer");
+        principal.SetClaims("type", [with(StringComparer.Ordinal), "value1", "value2"], "issuer");
 
         // Assert
-        var claims = principal.FindAll("type").ToArray();
+        var claims = principal.FindAll("type").OrderBy(claim => claim.Value, StringComparer.Ordinal).ToArray();
+        Assert.Equal(2, claims.Length);
         Assert.Equal("value1", claims[0].Value);
         Assert.Equal(ClaimValueTypes.String, claims[0].ValueType);
         Assert.Equal("issuer", claims[0].Issuer);
@@ -4375,10 +4581,10 @@ public class OpenIddictExtensionsTests
         var identity = new ClaimsIdentity();
 
         // Act
-        identity.SetClaims("TYPE", ["value1", "value2"]);
+        identity.SetClaims("TYPE", [with(StringComparer.Ordinal), "value1", "value2"]);
 
         // Assert
-        Assert.Equal<string>(["value1", "value2"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["value1", "value2"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4388,10 +4594,10 @@ public class OpenIddictExtensionsTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        principal.SetClaims("TYPE", ["value1", "value2"]);
+        principal.SetClaims("TYPE", [with(StringComparer.Ordinal), "value1", "value2"]);
 
         // Assert
-        Assert.Equal<string>(["value1", "value2"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["value1", "value2"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4402,7 +4608,7 @@ public class OpenIddictExtensionsTests
         identity.AddClaim("type", "value");
 
         // Act
-        identity.SetClaims("type", []);
+        identity.SetClaims("type", [with(StringComparer.Ordinal)]);
 
         // Assert
         Assert.Empty(identity.GetClaims("type"));
@@ -4416,7 +4622,7 @@ public class OpenIddictExtensionsTests
         principal.AddClaim("type", "value");
 
         // Act
-        principal.SetClaims("type", []);
+        principal.SetClaims("type", [with(StringComparer.Ordinal)]);
 
         // Assert
         Assert.Empty(principal.GetClaims("type"));
@@ -4537,7 +4743,7 @@ public class OpenIddictExtensionsTests
         identity.SetClaims("TYPE", JsonSerializer.Deserialize<JsonElement>(@"[""Fabrikam"",""Contoso""]"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4550,7 +4756,7 @@ public class OpenIddictExtensionsTests
         principal.SetClaims("TYPE", JsonSerializer.Deserialize<JsonElement>(@"[""Fabrikam"",""Contoso""]"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4774,7 +4980,7 @@ public class OpenIddictExtensionsTests
         identity.SetClaims("TYPE", new JsonArray("Fabrikam", "Contoso"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], identity.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], identity.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4787,7 +4993,7 @@ public class OpenIddictExtensionsTests
         principal.SetClaims("TYPE", new JsonArray("Fabrikam", "Contoso"));
 
         // Assert
-        Assert.Equal<string>(["Fabrikam", "Contoso"], principal.GetClaims("type"), StringComparer.Ordinal);
+        Assert.Equal(["Contoso", "Fabrikam"], principal.GetClaims("type").OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -4996,10 +5202,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Audience, audience.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Audience, audience.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(audiences, identity.GetAudiences(), StringComparer.Ordinal);
+        Assert.Equal(audiences.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetAudiences().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -5012,10 +5219,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Audience, audience.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Audience, audience.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(audiences, principal.GetAudiences(), StringComparer.Ordinal);
+        Assert.Equal(audiences.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetAudiences().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -5052,10 +5260,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Presenter, presenter.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Presenter, presenter.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(presenters, identity.GetPresenters(), StringComparer.Ordinal);
+        Assert.Equal(presenters.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetPresenters().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -5068,10 +5277,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Presenter, presenter.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Presenter, presenter.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(presenters, principal.GetPresenters(), StringComparer.Ordinal);
+        Assert.Equal(presenters.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetPresenters().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -5108,10 +5318,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Resource, resource.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Resource, resource.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(resources, identity.GetResources(), StringComparer.Ordinal);
+        Assert.Equal(resources.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetResources().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -5124,10 +5335,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Resource, resource.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Resource, resource.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(resources, principal.GetResources(), StringComparer.Ordinal);
+        Assert.Equal(resources.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetResources().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -5164,10 +5376,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Scope, scope.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Scope, scope.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(scopes, identity.GetScopes(), StringComparer.Ordinal);
+        Assert.Equal(scopes.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetScopes().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -5180,10 +5393,11 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Scope, scope.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Scope, scope.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
-        Assert.Equal(scopes, principal.GetScopes(), StringComparer.Ordinal);
+        Assert.Equal(scopes.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetScopes().OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -5912,7 +6126,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Audience, audience.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Audience, audience.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, identity.HasAudience("fabrikam"));
@@ -5932,7 +6146,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Audience, audience.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Audience, audience.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, principal.HasAudience("fabrikam"));
@@ -6004,7 +6218,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Presenter, presenter.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Presenter, presenter.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, identity.HasPresenter("fabrikam"));
@@ -6024,7 +6238,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Presenter, presenter.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Presenter, presenter.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, principal.HasPresenter("fabrikam"));
@@ -6096,7 +6310,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Resource, resource.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Resource, resource.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, identity.HasResource("fabrikam"));
@@ -6116,7 +6330,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Resource, resource.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Resource, resource.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, principal.HasResource("fabrikam"));
@@ -6188,7 +6402,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var identity = new ClaimsIdentity();
-        identity.SetClaims(Claims.Private.Scope, scope.ToImmutableArray());
+        identity.SetClaims(Claims.Private.Scope, scope.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, identity.HasScope(Scopes.OpenId));
@@ -6208,7 +6422,7 @@ public class OpenIddictExtensionsTests
     {
         // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        principal.SetClaims(Claims.Private.Scope, scope.ToImmutableArray());
+        principal.SetClaims(Claims.Private.Scope, scope.ToImmutableHashSet(StringComparer.Ordinal));
 
         // Act and assert
         Assert.Equal(result, principal.HasScope(Scopes.OpenId));
@@ -6391,6 +6605,78 @@ public class OpenIddictExtensionsTests
     }
 
     [Fact]
+    public void ClaimsIdentity_SetCollections_AcceptsExpandedAndEnumerableArguments()
+    {
+        // Arrange
+        var identity = new ClaimsIdentity();
+        IEnumerable<string> values = new[] { "second", "second", "FIRST" }.Where(static value => value.Length > 0);
+
+        // Act and assert
+        identity.SetAudiences("first", "second");
+        identity.SetPresenters("first", "second");
+        identity.SetResources("first", "second");
+        identity.SetScopes("first", "second");
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Equal<string[]>(["first", "second"], [.. identity.GetClaims(type).OrderBy(value => value, StringComparer.Ordinal)]);
+        }
+
+        identity.SetAudiences(values);
+        identity.SetPresenters(values);
+        identity.SetResources(values);
+        identity.SetScopes(values);
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Equal<string[]>(["FIRST", "second"], [.. identity.GetClaims(type).OrderBy(value => value, StringComparer.Ordinal)]);
+        }
+
+        identity.SetAudiences((IEnumerable<string>?) null);
+        identity.SetPresenters((IEnumerable<string>?) null);
+        identity.SetResources();
+        identity.SetScopes();
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Empty(identity.GetClaims(type));
+        }
+    }
+
+    [Fact]
+    public void ClaimsPrincipal_SetCollections_AcceptsExpandedAndEnumerableArguments()
+    {
+        // Arrange
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        IEnumerable<string> values = new[] { "second", "second", "FIRST" }.Where(static value => value.Length > 0);
+
+        // Act and assert
+        principal.SetAudiences("first", "second");
+        principal.SetPresenters("first", "second");
+        principal.SetResources("first", "second");
+        principal.SetScopes("first", "second");
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Equal<string[]>(["first", "second"], [.. principal.GetClaims(type).OrderBy(value => value, StringComparer.Ordinal)]);
+        }
+
+        principal.SetAudiences(values);
+        principal.SetPresenters(values);
+        principal.SetResources(values);
+        principal.SetScopes(values);
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Equal<string[]>(["FIRST", "second"], [.. principal.GetClaims(type).OrderBy(value => value, StringComparer.Ordinal)]);
+        }
+
+        principal.SetAudiences();
+        principal.SetPresenters();
+        principal.SetResources((IEnumerable<string>?) null);
+        principal.SetScopes((IEnumerable<string>?) null);
+        foreach (var type in new[] { Claims.Private.Audience, Claims.Private.Presenter, Claims.Private.Resource, Claims.Private.Scope })
+        {
+            Assert.Empty(principal.GetClaims(type));
+        }
+    }
+
+    [Fact]
     public void ClaimsIdentity_SetAudiences_ThrowsAnExceptionForNullIdentity()
     {
         // Arrange
@@ -6430,7 +6716,8 @@ public class OpenIddictExtensionsTests
         identity.SetAudiences(audiences);
 
         // Assert
-        Assert.Equal(audience, identity.GetClaims(Claims.Private.Audience), StringComparer.Ordinal);
+        Assert.Equal(audience.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetClaims(Claims.Private.Audience).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -6449,7 +6736,8 @@ public class OpenIddictExtensionsTests
         principal.SetAudiences(audiences);
 
         // Assert
-        Assert.Equal(audience, principal.GetClaims(Claims.Private.Audience), StringComparer.Ordinal);
+        Assert.Equal(audience.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetClaims(Claims.Private.Audience).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -6492,7 +6780,8 @@ public class OpenIddictExtensionsTests
         identity.SetPresenters(presenters);
 
         // Assert
-        Assert.Equal(presenter, identity.GetClaims(Claims.Private.Presenter), StringComparer.Ordinal);
+        Assert.Equal(presenter.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetClaims(Claims.Private.Presenter).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -6511,7 +6800,8 @@ public class OpenIddictExtensionsTests
         principal.SetPresenters(presenters);
 
         // Assert
-        Assert.Equal(presenter, principal.GetClaims(Claims.Private.Presenter), StringComparer.Ordinal);
+        Assert.Equal(presenter.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetClaims(Claims.Private.Presenter).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -6554,7 +6844,8 @@ public class OpenIddictExtensionsTests
         identity.SetResources(resources);
 
         // Assert
-        Assert.Equal(resource, identity.GetClaims(Claims.Private.Resource), StringComparer.Ordinal);
+        Assert.Equal(resource.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetClaims(Claims.Private.Resource).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -6573,7 +6864,8 @@ public class OpenIddictExtensionsTests
         principal.SetResources(resources);
 
         // Assert
-        Assert.Equal(resource, principal.GetClaims(Claims.Private.Resource), StringComparer.Ordinal);
+        Assert.Equal(resource.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetClaims(Claims.Private.Resource).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -6616,7 +6908,8 @@ public class OpenIddictExtensionsTests
         identity.SetScopes(scopes);
 
         // Assert
-        Assert.Equal(scope, identity.GetClaims(Claims.Private.Scope), StringComparer.Ordinal);
+        Assert.Equal(scope.OrderBy(value => value, StringComparer.Ordinal),
+            identity.GetClaims(Claims.Private.Scope).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -6635,7 +6928,8 @@ public class OpenIddictExtensionsTests
         principal.SetScopes(scopes);
 
         // Assert
-        Assert.Equal(scope, principal.GetClaims(Claims.Private.Scope), StringComparer.Ordinal);
+        Assert.Equal(scope.OrderBy(value => value, StringComparer.Ordinal),
+            principal.GetClaims(Claims.Private.Scope).OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]

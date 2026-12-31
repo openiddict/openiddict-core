@@ -281,13 +281,13 @@ public class OpenIddictResourceCacheTests
         store.Setup(store => store.GetNameAsync(resources[1], It.IsAny<CancellationToken>()))
              .ReturnsAsync("resource-name-2");
 
-        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableArray<string>>(), It.IsAny<CancellationToken>()))
+        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
              .Returns(resources.ToAsyncEnumerable());
 
         var cache = new OpenIddictResourceCache<OpenIddictResource>(options, store.Object);
 
         // Act
-        var results = await cache.FindByNamesAsync(["resource-name-1", "resource-name-2"], CancellationToken.None).ToListAsync();
+        var results = await cache.FindByNamesAsync([with(StringComparer.Ordinal), "resource-name-1", "resource-name-2"], CancellationToken.None).ToListAsync();
 
         // Assert
         Assert.Equal(2, results.Count);

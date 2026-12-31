@@ -305,7 +305,7 @@ public static partial class OpenIddictClientHandlers
                 {
                     0 => true, // If no specific token type is expected, accept all token types at this stage.
                     1 => await manager.HasTypeAsync(token, context.ValidTokenTypes.ElementAt(0), context.CancellationToken),
-                    _ => await manager.HasTypeAsync(token, [.. context.ValidTokenTypes], context.CancellationToken)
+                    _ => await manager.HasTypeAsync(token, context.ValidTokenTypes.ToImmutableHashSet(StringComparer.Ordinal), context.CancellationToken)
                 }))
                 {
                     context.Reject(
@@ -744,7 +744,7 @@ public static partial class OpenIddictClientHandlers
 
                 // If the token doesn't have any presenter attached, return an error.
                 var presenters = context.Principal.GetPresenters();
-                if (presenters.IsDefaultOrEmpty)
+                if (presenters.IsEmpty)
                 {
                     context.Logger.LogInformation(6264, SR.GetResourceString(SR.ID6264));
 
@@ -757,7 +757,7 @@ public static partial class OpenIddictClientHandlers
                 }
 
                 // If the token doesn't include any registered presenter, return an error.
-                if (!OpenIddictHelpers.IncludesAnyFromSet(presenters, context.ValidPresenters))
+                if (!context.ValidPresenters.Overlaps(presenters))
                 {
                     context.Logger.LogInformation(6265, SR.GetResourceString(SR.ID6265));
 
@@ -798,7 +798,7 @@ public static partial class OpenIddictClientHandlers
 
                 // If the token doesn't have any audience attached, return an error.
                 var audiences = context.Principal.GetAudiences();
-                if (audiences.IsDefaultOrEmpty)
+                if (audiences.IsEmpty)
                 {
                     context.Logger.LogInformation(6266, SR.GetResourceString(SR.ID6266));
 
@@ -811,7 +811,7 @@ public static partial class OpenIddictClientHandlers
                 }
 
                 // If the token doesn't include any registered audience, return an error.
-                if (!OpenIddictHelpers.IncludesAnyFromSet(audiences, context.ValidAudiences))
+                if (!context.ValidAudiences.Overlaps(audiences))
                 {
                     context.Logger.LogInformation(6267, SR.GetResourceString(SR.ID6267));
 
@@ -1069,12 +1069,12 @@ public static partial class OpenIddictClientHandlers
                 if (context.TokenType is TokenTypeIdentifiers.Private.ClientAssertion)
                 {
                     var audiences = context.Principal.GetAudiences();
-                    if (audiences.Any())
+                    if (!audiences.IsEmpty)
                     {
-                        claims.Add(Claims.Audience, audiences.Length switch
+                        claims.Add(Claims.Audience, audiences.Count switch
                         {
-                            1 => audiences.ElementAt(0),
-                            _ => audiences
+                            1 => audiences.First(),
+                            _ => audiences.ToArray()
                         });
                     }
                 }

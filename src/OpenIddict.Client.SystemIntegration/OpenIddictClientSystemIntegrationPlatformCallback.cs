@@ -35,7 +35,7 @@ public sealed class OpenIddictClientSystemIntegrationPlatformCallback
         ArgumentNullException.ThrowIfNull(parameters);
 
         CallbackUri = uri;
-        Parameters = parameters.ToImmutableDictionary();
+        Parameters = [with(StringComparer.Ordinal), .. parameters];
     }
 
     /// <summary>
