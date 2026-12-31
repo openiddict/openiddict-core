@@ -225,7 +225,7 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
     /// <returns>The authorizations corresponding to the criteria.</returns>
     public virtual IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, CancellationToken cancellationToken = default)
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, CancellationToken cancellationToken = default)
     {
         var authorizations = Options.CurrentValue.DisableEntityCaching
             ? Store.FindAsync(query, cancellationToken)
@@ -252,7 +252,7 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
                     continue;
                 }
 
-                if (query.RequiredScopes is { IsDefaultOrEmpty: false } scopes &&
+                if (query.RequiredScopes is { IsEmpty: false } scopes &&
                     !await HasScopesAsync(authorization, scopes, cancellationToken))
                 {
                     continue;
@@ -486,9 +486,9 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns the scopes associated with the specified authorization.
+    /// whose result returns an unordered set of the scopes associated with the specified authorization.
     /// </returns>
-    public virtual ValueTask<ImmutableArray<string>> GetScopesAsync(
+    public virtual ValueTask<ImmutableHashSet<string>> GetScopesAsync(
         TAuthorization authorization, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(authorization);
@@ -555,13 +555,12 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns><see langword="true"/> if the scopes are included in the authorization, <see langword="false"/> otherwise.</returns>
     public virtual async ValueTask<bool> HasScopesAsync(TAuthorization authorization,
-        ImmutableArray<string> scopes, CancellationToken cancellationToken = default)
+        ImmutableHashSet<string> scopes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(scopes);
 
-        return (await GetScopesAsync(authorization, cancellationToken))
-            .ToHashSet(StringComparer.Ordinal)
-            .IsSupersetOf(scopes);
+        return (await GetScopesAsync(authorization, cancellationToken)).WithComparer(StringComparer.Ordinal).IsSupersetOf(scopes);
     }
 
     /// <summary>
@@ -657,8 +656,8 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
 
         await Store.SetApplicationIdAsync(authorization, descriptor.ApplicationId, cancellationToken);
         await Store.SetCreationDateAsync(authorization, descriptor.CreationDate, cancellationToken);
-        await Store.SetPropertiesAsync(authorization, descriptor.Properties.ToImmutableDictionary(), cancellationToken);
-        await Store.SetScopesAsync(authorization, [.. descriptor.Scopes], cancellationToken);
+        await Store.SetPropertiesAsync(authorization, [with(StringComparer.Ordinal), .. descriptor.Properties], cancellationToken);
+        await Store.SetScopesAsync(authorization, descriptor.Scopes.ToImmutableHashSet(StringComparer.Ordinal), cancellationToken);
         await Store.SetStatusAsync(authorization, descriptor.Status, cancellationToken);
         await Store.SetSubjectAsync(authorization, descriptor.Subject, cancellationToken);
         await Store.SetTypeAsync(authorization, descriptor.Type, cancellationToken);
@@ -942,7 +941,7 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
         => DeleteAsync((TAuthorization) authorization, cancellationToken);
 
     /// <inheritdoc/>
-    IAsyncEnumerable<object> IOpenIddictAuthorizationManager.FindAsync((string? Subject, string? ApplicationId, string? Status, string? Type, ImmutableArray<string>? RequiredScopes) query, CancellationToken cancellationToken)
+    IAsyncEnumerable<object> IOpenIddictAuthorizationManager.FindAsync((string? Subject, string? ApplicationId, string? Status, string? Type, ImmutableHashSet<string>? RequiredScopes) query, CancellationToken cancellationToken)
         => FindAsync(query, cancellationToken);
 
     /// <inheritdoc/>
@@ -981,7 +980,7 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
         => GetPropertiesAsync((TAuthorization) authorization, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<ImmutableArray<string>> IOpenIddictAuthorizationManager.GetScopesAsync(object authorization, CancellationToken cancellationToken)
+    ValueTask<ImmutableHashSet<string>> IOpenIddictAuthorizationManager.GetScopesAsync(object authorization, CancellationToken cancellationToken)
         => GetScopesAsync((TAuthorization) authorization, cancellationToken);
 
     /// <inheritdoc/>
@@ -997,7 +996,7 @@ public class OpenIddictAuthorizationManager<TAuthorization> : IOpenIddictAuthori
         => GetTypeAsync((TAuthorization) authorization, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<bool> IOpenIddictAuthorizationManager.HasScopesAsync(object authorization, ImmutableArray<string> scopes, CancellationToken cancellationToken)
+    ValueTask<bool> IOpenIddictAuthorizationManager.HasScopesAsync(object authorization, ImmutableHashSet<string> scopes, CancellationToken cancellationToken)
         => HasScopesAsync((TAuthorization) authorization, scopes, cancellationToken);
 
     /// <inheritdoc/>

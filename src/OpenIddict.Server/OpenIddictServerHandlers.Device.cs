@@ -452,8 +452,7 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If all the specified scopes are registered in the options, avoid making a database lookup.
-                var scopes = context.Request.GetScopes().ToHashSet(StringComparer.Ordinal);
-                scopes.ExceptWith(context.Options.Scopes);
+                var scopes = context.Request.GetScopes().Except(context.Options.Scopes);
 
                 // Note: the remaining scopes are only checked if the degraded mode was not enabled,
                 // as this requires using the scope manager, which is never used with the degraded mode,
@@ -463,12 +462,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictScopeManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var scope in manager.FindByNamesAsync([.. scopes], context.CancellationToken))
+                    await foreach (var scope in manager.FindByNamesAsync(scopes.WithComparer(StringComparer.Ordinal), context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(scope, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            scopes.Remove(name);
+                            scopes = scopes.Remove(name);
                         }
                     }
                 }

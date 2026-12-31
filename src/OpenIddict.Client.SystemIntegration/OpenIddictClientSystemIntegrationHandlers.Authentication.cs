@@ -235,7 +235,7 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                     {
                         if (url is not null)
                         {
-                            var parameters = new Dictionary<string, OpenIddictParameter>(StringComparer.Ordinal);
+                            Dictionary<string, OpenIddictParameter> parameters = [with(StringComparer.Ordinal)];
 
                             if (!string.IsNullOrEmpty(url.Query))
                             {
@@ -432,7 +432,7 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                 {
                     case { ResponseStatus: WebAuthenticationStatus.Success } result
                         when Uri.TryCreate(result.ResponseData, UriKind.Absolute, out Uri? uri):
-                        var parameters = new Dictionary<string, OpenIddictParameter>(StringComparer.Ordinal);
+                        Dictionary<string, OpenIddictParameter> parameters = [with(StringComparer.Ordinal)];
 
                         if (!string.IsNullOrEmpty(uri.Query))
                         {

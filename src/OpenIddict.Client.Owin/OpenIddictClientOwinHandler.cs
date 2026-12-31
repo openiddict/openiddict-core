@@ -422,7 +422,7 @@ public sealed class OpenIddictClientOwinHandler : AuthenticationHandler<Authenti
                             authenticationTypes: [OpenIddictClientOwinDefaults.AuthenticationType],
                             properties         : new AuthenticationProperties(dictionary: new Dictionary<string, string>(
                                 manager.AuthenticationResponseChallenge.Properties.Dictionary
-                                ?? ImmutableDictionary<string, string>.Empty, StringComparer.Ordinal)
+                                ?? (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)], StringComparer.Ordinal)
                                 {
                                     [Properties.ProviderName] = type
                                 }));
@@ -461,7 +461,7 @@ public sealed class OpenIddictClientOwinHandler : AuthenticationHandler<Authenti
                             authenticationTypes: [OpenIddictClientOwinDefaults.AuthenticationType],
                             properties         : new AuthenticationProperties(dictionary: new Dictionary<string, string>(
                                 manager.AuthenticationResponseRevoke.Properties.Dictionary
-                                ?? ImmutableDictionary<string, string>.Empty, StringComparer.Ordinal)
+                                ?? (ImmutableDictionary<string, string>) [with(StringComparer.Ordinal)], StringComparer.Ordinal)
                                 {
                                     [Properties.ProviderName] = type
                                 }));

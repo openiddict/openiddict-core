@@ -182,7 +182,7 @@ public sealed class OpenIddictClientDataProtectionFormatter : IOpenIddictClientD
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(principal);
 
-        var properties = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, string> properties = [with(StringComparer.Ordinal)];
 
         // Unlike ASP.NET Core Data Protection-based tokens, tokens serialized using the new format
         // can't include authentication properties. To ensure tokens can be used with previous versions
@@ -200,10 +200,10 @@ public sealed class OpenIddictClientDataProtectionFormatter : IOpenIddictClientD
         SetProperty(properties, Properties.Nonce,               principal.GetClaim(Claims.Private.Nonce));
         SetProperty(properties, Properties.OriginalRedirectUri, principal.GetClaim(Claims.Private.RedirectUri));
 
-        SetArrayProperty(properties, Properties.Audiences,  principal.GetAudiences());
-        SetArrayProperty(properties, Properties.Presenters, principal.GetPresenters());
-        SetArrayProperty(properties, Properties.Resources,  principal.GetResources());
-        SetArrayProperty(properties, Properties.Scopes,     principal.GetScopes());
+        SetHashSetProperty(properties, Properties.Audiences,  principal.GetAudiences());
+        SetHashSetProperty(properties, Properties.Presenters, principal.GetPresenters());
+        SetHashSetProperty(properties, Properties.Resources,  principal.GetResources());
+        SetHashSetProperty(properties, Properties.Scopes,     principal.GetScopes());
 
         // Copy the principal and exclude the claim that were mapped to authentication properties.
         principal = principal.Clone(static claim => claim.Type is not (
@@ -331,9 +331,9 @@ public sealed class OpenIddictClientDataProtectionFormatter : IOpenIddictClientD
             }
         }
 
-        static void SetArrayProperty(IDictionary<string, string> properties, string name, ImmutableArray<string> values)
+        static void SetHashSetProperty(IDictionary<string, string> properties, string name, ImmutableHashSet<string> values)
         {
-            if (values.IsDefaultOrEmpty)
+            if (values.IsEmpty)
             {
                 properties.Remove(name);
             }

@@ -241,9 +241,9 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the permissions associated with the application.
+    /// whose result returns an unordered set of the permissions associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the post-logout redirect URIs associated with an application.
@@ -252,9 +252,9 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the post_logout_redirect_uri associated with the application.
+    /// whose result returns an unordered set of the post-logout redirect URIs associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the additional properties associated with an application.
@@ -274,9 +274,9 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the redirect_uri associated with the application.
+    /// whose result returns an unordered set of the redirect URIs associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the requirements associated with an application.
@@ -285,9 +285,9 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the requirements associated with the application.
+    /// whose result returns an unordered set of the requirements associated with the application.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves the settings associated with an application.
@@ -429,7 +429,7 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="permissions">The permissions associated with the application </param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
-    ValueTask SetPermissionsAsync(TApplication application, ImmutableArray<string> permissions, CancellationToken cancellationToken);
+    ValueTask SetPermissionsAsync(TApplication application, ImmutableHashSet<string> permissions, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the post-logout redirect URIs associated with an application.
@@ -438,7 +438,7 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="uris">The post-logout redirect URIs associated with the application.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
-    ValueTask SetPostLogoutRedirectUrisAsync(TApplication application, ImmutableArray<string> uris, CancellationToken cancellationToken);
+    ValueTask SetPostLogoutRedirectUrisAsync(TApplication application, ImmutableHashSet<string> uris, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the additional properties associated with an application.
@@ -457,7 +457,7 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="uris">The redirect URIs associated with the application.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
-    ValueTask SetRedirectUrisAsync(TApplication application, ImmutableArray<string> uris, CancellationToken cancellationToken);
+    ValueTask SetRedirectUrisAsync(TApplication application, ImmutableHashSet<string> uris, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the requirements associated with an application.
@@ -466,7 +466,7 @@ public interface IOpenIddictApplicationStore<TApplication> where TApplication : 
     /// <param name="requirements">The requirements associated with the application </param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
-    ValueTask SetRequirementsAsync(TApplication application, ImmutableArray<string> requirements, CancellationToken cancellationToken);
+    ValueTask SetRequirementsAsync(TApplication application, ImmutableHashSet<string> requirements, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the settings associated with an application.

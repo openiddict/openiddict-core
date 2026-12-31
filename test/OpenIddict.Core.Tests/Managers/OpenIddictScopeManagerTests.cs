@@ -330,6 +330,41 @@ public class OpenIddictScopeManagerTests
     }
 
     [Fact]
+    public void FindByNamesAsync_ThrowsAnExceptionForNullNames()
+    {
+        // Arrange
+        var manager = new OpenIddictScopeManager<CustomScope>(
+            Mock.Of<IOpenIddictScopeCache<CustomScope>>(), Mock.Of<ILogger<OpenIddictScopeManager<CustomScope>>>(),
+            Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(), Mock.Of<IOpenIddictScopeStore<CustomScope>>());
+
+        // Act and assert
+        Assert.Equal("names", Assert.Throws<ArgumentNullException>(() => manager.FindByNamesAsync(null!)).ParamName);
+    }
+
+    [Fact]
+    public async Task FindByNamesAsync_UsesOrdinalFilteringWithCustomSetComparer()
+    {
+        // Arrange
+        var matching = new CustomScope();
+        var differentCase = new CustomScope();
+        var store = new Mock<IOpenIddictScopeStore<CustomScope>>();
+        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(new[] { matching, differentCase }.ToAsyncEnumerable());
+        store.Setup(store => store.GetNameAsync(matching, It.IsAny<CancellationToken>())).ReturnsAsync("scope");
+        store.Setup(store => store.GetNameAsync(differentCase, It.IsAny<CancellationToken>())).ReturnsAsync("SCOPE");
+        var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(
+            mock => mock.CurrentValue == new OpenIddictCoreOptions { DisableEntityCaching = true });
+        var manager = new OpenIddictScopeManager<CustomScope>(
+            Mock.Of<IOpenIddictScopeCache<CustomScope>>(), Mock.Of<ILogger<OpenIddictScopeManager<CustomScope>>>(), options, store.Object);
+
+        // Act
+        var result = await manager.FindByNamesAsync([with(StringComparer.OrdinalIgnoreCase), "scope"]).ToListAsync();
+
+        // Assert
+        Assert.Same(matching, Assert.Single(result));
+    }
+
+    [Fact]
     public async Task FindByNamesAsync_ReturnsEmptyWhenNoScopesMatch()
     {
         // Arrange
@@ -339,8 +374,8 @@ public class OpenIddictScopeManagerTests
             mock => mock.CurrentValue == new OpenIddictCoreOptions());
         var store = Mock.Of<IOpenIddictScopeStore<CustomScope>>();
 
-        cache.Setup(cache => cache.FindByNamesAsync(It.IsAny<ImmutableArray<string>>(), It.IsAny<CancellationToken>()))
-             .Returns((ImmutableArray<string> names, CancellationToken cancellationToken) =>
+        cache.Setup(cache => cache.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
+             .Returns((ImmutableHashSet<string> names, CancellationToken cancellationToken) =>
              {
                  return Enumerable.Empty<CustomScope>().ToAsyncEnumerable();
              });
@@ -349,7 +384,7 @@ public class OpenIddictScopeManagerTests
 
         // Act
         var results = new List<CustomScope>();
-        await foreach (var scope in manager.FindByNamesAsync(["scope1", "scope2"]))
+        await foreach (var scope in manager.FindByNamesAsync([with(StringComparer.Ordinal), "scope1", "scope2"]))
         {
             results.Add(scope);
         }
@@ -572,7 +607,7 @@ public class OpenIddictScopeManagerTests
         var store = new Mock<IOpenIddictScopeStore<CustomScope>>();
 
         store.Setup(store => store.GetDescriptionsAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English description")
                  .Add(CultureInfo.GetCultureInfo("fr-FR"), "Description française"));
 
@@ -596,7 +631,7 @@ public class OpenIddictScopeManagerTests
         var store = new Mock<IOpenIddictScopeStore<CustomScope>>();
 
         store.Setup(store => store.GetDescriptionsAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English description"));
 
         store.Setup(store => store.GetDescriptionAsync(scope, It.IsAny<CancellationToken>()))
@@ -640,7 +675,7 @@ public class OpenIddictScopeManagerTests
         var store = new Mock<IOpenIddictScopeStore<CustomScope>>();
 
         store.Setup(store => store.GetDisplayNamesAsync(scope, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(ImmutableDictionary.Create<CultureInfo, string>()
+             .ReturnsAsync(((ImmutableDictionary<CultureInfo, string>) [with(EqualityComparer<CultureInfo>.Default)])
                  .Add(CultureInfo.GetCultureInfo("en-US"), "English name")
                  .Add(CultureInfo.GetCultureInfo("fr-FR"), "Nom fran�ais"));
 
@@ -736,6 +771,22 @@ public class OpenIddictScopeManagerTests
     }
 
     [Fact]
+    public async Task ListResourcesAsync_ThrowsAnExceptionForNullScopes()
+    {
+        var cache = Mock.Of<IOpenIddictScopeCache<CustomScope>>();
+        var logger = Mock.Of<ILogger<OpenIddictScopeManager<CustomScope>>>();
+        var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>();
+        var store = Mock.Of<IOpenIddictScopeStore<CustomScope>>();
+        var manager = new Mock<OpenIddictScopeManager<CustomScope>>(cache, logger, options, store) { CallBase = true };
+
+        var exception = await Assert.ThrowsAsync<ArgumentNullException>(
+            async () => await manager.Object.ListResourcesAsync(scopes: null!).ToListAsync());
+
+        Assert.Equal("scopes", exception.ParamName);
+        manager.Verify(manager => manager.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    [Fact]
     public async Task ListResourcesAsync_ReturnsDeduplicatedResourcesFromMatchingScopes()
     {
         // Arrange
@@ -746,7 +797,7 @@ public class OpenIddictScopeManagerTests
             mock => mock.CurrentValue == new OpenIddictCoreOptions { DisableEntityCaching = true });
         var store = new Mock<IOpenIddictScopeStore<CustomScope>>();
 
-        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableArray<string>>(), It.IsAny<CancellationToken>()))
+        store.Setup(store => store.FindByNamesAsync(It.IsAny<ImmutableHashSet<string>>(), It.IsAny<CancellationToken>()))
              .Returns(scopes.ToAsyncEnumerable());
 
         store.Setup(store => store.GetNameAsync(scopes[0], It.IsAny<CancellationToken>()))
@@ -756,15 +807,15 @@ public class OpenIddictScopeManagerTests
              .ReturnsAsync("profile");
 
         store.Setup(store => store.GetResourcesAsync(scopes[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["resource1", "resource2"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "resource1", "resource2"]);
 
         store.Setup(store => store.GetResourcesAsync(scopes[1], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["resource2", "resource3"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "resource2", "resource3"]);
 
         var manager = new OpenIddictScopeManager<CustomScope>(cache, logger, options, store.Object);
 
         // Act
-        var resources = await manager.ListResourcesAsync(["openid", "profile"]).ToListAsync();
+        var resources = await manager.ListResourcesAsync([with(StringComparer.Ordinal), "openid", "profile"]).ToListAsync();
 
         // Assert
         Assert.Equal(3, resources.Count);

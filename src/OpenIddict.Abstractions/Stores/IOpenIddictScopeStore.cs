@@ -86,7 +86,7 @@ public interface IOpenIddictScopeStore<TScope> where TScope : class
     /// <param name="names">The names associated with the scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The scopes corresponding to the specified names.</returns>
-    IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken);
+    IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves all the scopes that contain the specified resource.
@@ -196,9 +196,9 @@ public interface IOpenIddictScopeStore<TScope> where TScope : class
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns all the resources associated with the scope.
+    /// whose result returns an unordered set of the resources associated with the scope.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken);
+    ValueTask<ImmutableHashSet<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken);
 
     /// <summary>
     /// Instantiates a new scope.
@@ -296,7 +296,7 @@ public interface IOpenIddictScopeStore<TScope> where TScope : class
     /// <param name="resources">The resources associated with the scope.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>A <see cref="ValueTask"/> that can be used to monitor the asynchronous operation.</returns>
-    ValueTask SetResourcesAsync(TScope scope, ImmutableArray<string> resources, CancellationToken cancellationToken);
+    ValueTask SetResourcesAsync(TScope scope, ImmutableHashSet<string> resources, CancellationToken cancellationToken);
 
     /// <summary>
     /// Updates an existing scope.

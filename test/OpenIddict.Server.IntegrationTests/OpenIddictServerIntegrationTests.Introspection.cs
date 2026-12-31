@@ -905,7 +905,8 @@ public abstract partial class OpenIddictServerIntegrationTests
         // Assert
         Assert.Equal("secret_value", (string?) response["custom_claim"]);
         Assert.Equal("Bob", (string?) response[Claims.Username]);
-        Assert.Equal("openid profile", (string?) response[Claims.Scope]);
+        Assert.Equal([Scopes.OpenId, Scopes.Profile],
+            ((string?) response[Claims.Scope])?.Split(' ').OrderBy(value => value, StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -1180,7 +1181,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 mock.Setup(manager => manager.HasStatusAsync(token, Statuses.Valid, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
-                mock.Setup(manager => manager.HasTypeAsync(token, ImmutableArray.Create(new[]
+                mock.Setup(manager => manager.HasTypeAsync(token, It.Is<ImmutableHashSet<string>>(types => types.SetEquals(new[]
                 {
                     TokenTypeIdentifiers.AccessToken,
                     TokenTypeIdentifiers.Private.AuthorizationCode,
@@ -1188,7 +1189,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     TokenTypeIdentifiers.IdentityToken,
                     TokenTypeIdentifiers.RefreshToken,
                     TokenTypeIdentifiers.Private.UserCode
-                }), It.IsAny<CancellationToken>()))
+                })), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetAuthorizationIdAsync(token, It.IsAny<CancellationToken>()))
@@ -1283,7 +1284,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 mock.Setup(manager => manager.HasStatusAsync(token, Statuses.Valid, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
-                mock.Setup(manager => manager.HasTypeAsync(token, ImmutableArray.Create(new[]
+                mock.Setup(manager => manager.HasTypeAsync(token, It.Is<ImmutableHashSet<string>>(types => types.SetEquals(new[]
                 {
                     TokenTypeIdentifiers.AccessToken,
                     TokenTypeIdentifiers.Private.AuthorizationCode,
@@ -1291,7 +1292,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     TokenTypeIdentifiers.IdentityToken,
                     TokenTypeIdentifiers.RefreshToken,
                     TokenTypeIdentifiers.Private.UserCode
-                }), It.IsAny<CancellationToken>()))
+                })), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetAuthorizationIdAsync(token, It.IsAny<CancellationToken>()))
@@ -1393,7 +1394,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 mock.Setup(manager => manager.HasStatusAsync(token, Statuses.Valid, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
-                mock.Setup(manager => manager.HasTypeAsync(token, ImmutableArray.Create(new[]
+                mock.Setup(manager => manager.HasTypeAsync(token, It.Is<ImmutableHashSet<string>>(types => types.SetEquals(new[]
                 {
                     TokenTypeIdentifiers.AccessToken,
                     TokenTypeIdentifiers.Private.AuthorizationCode,
@@ -1401,7 +1402,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                     TokenTypeIdentifiers.IdentityToken,
                     TokenTypeIdentifiers.RefreshToken,
                     TokenTypeIdentifiers.Private.UserCode
-                }), It.IsAny<CancellationToken>()))
+                })), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(true);
 
                 mock.Setup(manager => manager.GetAuthorizationIdAsync(token, It.IsAny<CancellationToken>()))
@@ -1458,7 +1459,7 @@ public abstract partial class OpenIddictServerIntegrationTests
             mock.Setup(manager => manager.HasStatusAsync(token, Statuses.Valid, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(false);
 
-            mock.Setup(manager => manager.HasTypeAsync(token, ImmutableArray.Create(new[]
+            mock.Setup(manager => manager.HasTypeAsync(token, It.Is<ImmutableHashSet<string>>(types => types.SetEquals(new[]
             {
                 TokenTypeIdentifiers.AccessToken,
                 TokenTypeIdentifiers.Private.AuthorizationCode,
@@ -1466,7 +1467,7 @@ public abstract partial class OpenIddictServerIntegrationTests
                 TokenTypeIdentifiers.IdentityToken,
                 TokenTypeIdentifiers.RefreshToken,
                 TokenTypeIdentifiers.Private.UserCode
-            }), It.IsAny<CancellationToken>()))
+            })), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
         });
 

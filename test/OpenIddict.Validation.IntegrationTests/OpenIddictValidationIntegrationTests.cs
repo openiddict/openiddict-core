@@ -4,6 +4,7 @@
  * the license and the contributors participating to this project.
  */
 
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
@@ -155,7 +156,7 @@ public abstract partial class OpenIddictValidationIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal([with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)
@@ -193,10 +194,10 @@ public abstract partial class OpenIddictValidationIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal((ImmutableHashSet<string>) [with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
-                        .SetAudiences([])
+                        .SetAudiences([with(StringComparer.Ordinal)])
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)
                         .SetClaim(Claims.Subject, "Bob le Magnifique");
 
@@ -233,7 +234,7 @@ public abstract partial class OpenIddictValidationIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal((ImmutableHashSet<string>) [with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetAudiences("Contoso")
@@ -273,7 +274,7 @@ public abstract partial class OpenIddictValidationIntegrationTests
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal((ImmutableHashSet<string>) [with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes, StringComparer.Ordinal);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetAudiences("Fabrikam")

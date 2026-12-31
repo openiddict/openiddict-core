@@ -377,7 +377,7 @@ public static partial class OpenIddictServerHandlers
                 {
                     0 => true, // If no specific token type is expected, accept all token types at this stage.
                     1 => await manager.HasTypeAsync(token, context.ValidTokenTypes.ElementAt(0), context.CancellationToken),
-                    _ => await manager.HasTypeAsync(token, [.. context.ValidTokenTypes], context.CancellationToken)
+                    _ => await manager.HasTypeAsync(token, context.ValidTokenTypes.ToImmutableHashSet(StringComparer.Ordinal), context.CancellationToken)
                 }))
                 {
                     context.Reject(
@@ -612,15 +612,15 @@ public static partial class OpenIddictServerHandlers
                 // Restore the claim destinations from the special oi_cl_dstn claim (represented as a dictionary/JSON object).
                 //
                 // Note: starting in 7.0, Wilson no longer uses JSON.NET and supports a limited set of types for the
-                // TryGetPayloadValue() API. Since ImmutableDictionary<string, string[]> is not supported, the value is
-                // retrieved as a Dictionary<string, string[]> and converted to ImmutableDictionary<string, ImmutableArray<string>.
+                // TryGetPayloadValue() API. Since immutable dictionaries are not supported, the value is
+                // retrieved as a Dictionary<string, string[]> and converted to an immutable dictionary of sets.
                 if (token.TryGetPayloadValue(Claims.Private.ClaimDestinationsMap, out Dictionary<string, string[]> destinations))
                 {
-                    var builder = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
+                    var builder = ImmutableDictionary.CreateBuilder<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
 
                     foreach (var destination in destinations)
                     {
-                        builder.Add(destination.Key, [.. destination.Value]);
+                        builder.Add(destination.Key, destination.Value.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase));
                     }
 
                     context.Principal.SetDestinations(builder.ToImmutable());
@@ -667,7 +667,7 @@ public static partial class OpenIddictServerHandlers
                 // To achieve that, all the "scope" claims are combined into a single one containg all the values.
                 // Visit https://datatracker.ietf.org/doc/html/rfc9068 for more information.
                 var scopes = context.Principal.GetClaims(Claims.Scope);
-                if (scopes.Length is > 1)
+                if (scopes.Count is > 1)
                 {
                     context.Principal.SetClaim(Claims.Scope, string.Join(Separators.Space[0], scopes));
                 }
@@ -744,7 +744,7 @@ public static partial class OpenIddictServerHandlers
                 if (!context.Principal.HasClaim(Claims.Private.Audience))
                 {
                     var audiences = context.Principal.GetClaims(Claims.Audience);
-                    if (audiences.Any())
+                    if (!audiences.IsEmpty)
                     {
                         context.Principal.SetAudiences(audiences);
                     }
@@ -1055,7 +1055,7 @@ public static partial class OpenIddictServerHandlers
 
                 // If the token doesn't have any presenter attached, return an error.
                 var presenters = context.Principal.GetPresenters();
-                if (presenters.IsDefaultOrEmpty)
+                if (presenters.IsEmpty)
                 {
                     context.Logger.LogInformation(6264, SR.GetResourceString(SR.ID6264));
 
@@ -1068,7 +1068,7 @@ public static partial class OpenIddictServerHandlers
                 }
 
                 // If the token doesn't include any registered presenter, return an error.
-                if (!OpenIddictHelpers.IncludesAnyFromSet(presenters, context.ValidPresenters))
+                if (!context.ValidPresenters.Overlaps(presenters))
                 {
                     context.Logger.LogInformation(6265, SR.GetResourceString(SR.ID6265));
 
@@ -1109,7 +1109,7 @@ public static partial class OpenIddictServerHandlers
 
                 // If the token doesn't have any audience attached, return an error.
                 var audiences = context.Principal.GetAudiences();
-                if (audiences.IsDefaultOrEmpty)
+                if (audiences.IsEmpty)
                 {
                     context.Logger.LogInformation(6266, SR.GetResourceString(SR.ID6266));
 
@@ -1122,7 +1122,7 @@ public static partial class OpenIddictServerHandlers
                 }
 
                 // If the token doesn't include any registered audience, return an error.
-                if (!OpenIddictHelpers.IncludesAnyFromSet(audiences, context.ValidAudiences))
+                if (!context.ValidAudiences.Overlaps(audiences))
                 {
                     context.Logger.LogInformation(6267, SR.GetResourceString(SR.ID6267));
 
@@ -1739,12 +1739,12 @@ public static partial class OpenIddictServerHandlers
                                          TokenTypeIdentifiers.Private.BackchannelLogoutToken)
                 {
                     var audiences = context.Principal.GetAudiences();
-                    if (audiences.Any())
+                    if (!audiences.IsEmpty)
                     {
-                        claims.Add(Claims.Audience, audiences switch
+                        claims.Add(Claims.Audience, audiences.Count switch
                         {
-                            [string audience] => audience,
-                                    _         => audiences.ToArray()
+                            1 => audiences.First(),
+                            _ => audiences.ToArray()
                         });
                     }
                 }
@@ -1756,13 +1756,9 @@ public static partial class OpenIddictServerHandlers
                 if (context.TokenType is TokenTypeIdentifiers.IdentityToken)
                 {
                     var methods = context.Principal.GetClaims(Claims.AuthenticationMethodReference);
-                    if (methods.Any())
+                    if (!methods.IsEmpty)
                     {
-                        claims.Add(Claims.AuthenticationMethodReference, methods switch
-                        {
-                            [string method] => [method],
-                                   _        => methods.ToArray()
-                        });
+                        claims.Add(Claims.AuthenticationMethodReference, methods.ToArray());
                     }
                 }
 
@@ -1779,7 +1775,7 @@ public static partial class OpenIddictServerHandlers
                 if (context.TokenType is TokenTypeIdentifiers.AccessToken)
                 {
                     var scopes = context.Principal.GetScopes();
-                    if (scopes.Any())
+                    if (!scopes.IsEmpty)
                     {
                         claims.Add(Claims.Scope, string.Join(Separators.Space[0], scopes));
                     }
@@ -1796,7 +1792,8 @@ public static partial class OpenIddictServerHandlers
                     var destinations = context.Principal.GetDestinations();
                     if (destinations.Count is not 0)
                     {
-                        claims.Add(Claims.Private.ClaimDestinationsMap, destinations);
+                        claims.Add(Claims.Private.ClaimDestinationsMap, destinations.ToDictionary(
+                            static destination => destination.Key, static destination => destination.Value.ToArray(), StringComparer.Ordinal));
                     }
                 }
 

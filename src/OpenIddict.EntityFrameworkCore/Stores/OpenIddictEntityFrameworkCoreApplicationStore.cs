@@ -462,7 +462,7 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
 
         return new(application.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -482,19 +482,23 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetPermissionsAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Permissions is { Length: > 0 } permissions ? [.. permissions] : []);
+        return new(application.Permissions is { Length: > 0 } permissions
+            ? permissions.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetPostLogoutRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.PostLogoutRedirectUris is { Length: > 0 } uris ? [.. uris] : []);
+        return new(application.PostLogoutRedirectUris is { Length: > 0 } uris
+            ? uris.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -502,23 +506,29 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Properties is { Count: > 0 } properties ? [.. properties] : []);
+        return new(application.Properties is { Count: > 0 } properties
+            ? [with(StringComparer.Ordinal), .. properties]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetRedirectUrisAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.RedirectUris is { Length: > 0 } uris ? [.. uris] : []);
+        return new(application.RedirectUris is { Length: > 0 } uris
+            ? uris.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetRequirementsAsync(TApplication application, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Requirements is { Length: > 0 } requirements ? [.. requirements] : []);
+        return new(application.Requirements is { Length: > 0 } requirements
+            ? requirements.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -526,7 +536,9 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        return new(application.Settings is { Count: > 0 } settings ? [.. settings] : []);
+        return new(application.Settings is { Count: > 0 } settings
+            ? [with(StringComparer.Ordinal), .. settings]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -684,22 +696,24 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetPermissionsAsync(TApplication application, ImmutableArray<string> permissions, CancellationToken cancellationToken)
+    public virtual ValueTask SetPermissionsAsync(TApplication application, ImmutableHashSet<string> permissions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(permissions);
 
-        application.Permissions = permissions is { IsDefaultOrEmpty: false } ? [.. permissions] : null;
+        application.Permissions = !permissions.IsEmpty ? [.. permissions] : null;
 
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc/>
     public virtual ValueTask SetPostLogoutRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        application.PostLogoutRedirectUris = uris is { IsDefaultOrEmpty: false } ? [.. uris] : null;
+        application.PostLogoutRedirectUris = !uris.IsEmpty ? [.. uris] : null;
 
         return ValueTask.CompletedTask;
     }
@@ -717,21 +731,23 @@ public class OpenIddictEntityFrameworkCoreApplicationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetRedirectUrisAsync(TApplication application,
-        ImmutableArray<string> uris, CancellationToken cancellationToken)
+        ImmutableHashSet<string> uris, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(uris);
 
-        application.RedirectUris = uris is { IsDefaultOrEmpty: false } ? [.. uris] : null;
+        application.RedirectUris = !uris.IsEmpty ? [.. uris] : null;
 
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetRequirementsAsync(TApplication application, ImmutableArray<string> requirements, CancellationToken cancellationToken)
+    public virtual ValueTask SetRequirementsAsync(TApplication application, ImmutableHashSet<string> requirements, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(requirements);
 
-        application.Requirements = requirements is { IsDefaultOrEmpty: false } ? [.. requirements] : null;
+        application.Requirements = !requirements.IsEmpty ? [.. requirements] : null;
 
         return ValueTask.CompletedTask;
     }

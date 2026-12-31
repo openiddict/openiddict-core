@@ -253,7 +253,7 @@ public class OpenIddictMessage
     /// Gets the dictionary containing the parameters.
     /// </summary>
     protected Dictionary<string, OpenIddictParameter> Parameters { get; }
-        = new Dictionary<string, OpenIddictParameter>(StringComparer.Ordinal);
+        = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Adds a parameter. Note: an exception is thrown if a parameter with the same name was already added.

@@ -298,7 +298,7 @@ public class OpenIddictMongoDbSessionStore<
 
         if (session.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(session.Properties.ToJson());

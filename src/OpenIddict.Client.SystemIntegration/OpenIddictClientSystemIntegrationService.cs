@@ -59,7 +59,7 @@ public sealed class OpenIddictClientSystemIntegrationService
             throw new ArgumentException(SR.GetResourceString(SR.ID0453), nameof(intent));
         }
 
-        var parameters = new Dictionary<string, OpenIddictParameter>(StringComparer.Ordinal);
+        Dictionary<string, OpenIddictParameter> parameters = [with(StringComparer.Ordinal)];
 
         if (!string.IsNullOrEmpty(intent.Data.Query))
         {

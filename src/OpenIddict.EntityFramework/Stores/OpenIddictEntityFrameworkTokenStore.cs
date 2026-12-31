@@ -396,7 +396,7 @@ public class OpenIddictEntityFrameworkTokenStore<
 
         if (string.IsNullOrEmpty(token.Properties))
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         // Note: parsing the stringified properties is an expensive operation.

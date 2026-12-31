@@ -34,7 +34,7 @@ public class OpenIddictAuthorizationDescriptor
     /// <summary>
     /// Gets or sets the scopes of the authorization.
     /// </summary>
-    public HashSet<string> Scopes { get; set; } = [];
+    public HashSet<string> Scopes { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets or sets the status of the authorization.

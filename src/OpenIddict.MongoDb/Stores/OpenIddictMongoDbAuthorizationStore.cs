@@ -115,7 +115,7 @@ public class OpenIddictMongoDbAuthorizationStore<
     /// <inheritdoc/>
     public virtual async IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, [EnumeratorCancellation] CancellationToken cancellationToken)
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var database = await Context.GetDatabaseAsync(cancellationToken);
         var collection = database.GetCollection<TAuthorization>(Options.CurrentValue.AuthorizationsCollectionName);
@@ -142,7 +142,7 @@ public class OpenIddictMongoDbAuthorizationStore<
             authorizations = authorizations.Where(authorization => authorization.Type == query.Type);
         }
 
-        if (query.RequiredScopes is { IsDefaultOrEmpty: false } scopes)
+        if (query.RequiredScopes is { IsEmpty: false } scopes)
         {
             authorizations = authorizations.Where(authorization => scopes.All(scope => authorization.Scopes!.Contains(scope)));
         }
@@ -251,7 +251,7 @@ public class OpenIddictMongoDbAuthorizationStore<
 
         if (authorization.Properties is null)
         {
-            return new([]);
+            return new([with(StringComparer.Ordinal)]);
         }
 
         using var document = JsonDocument.Parse(authorization.Properties.ToJson());
@@ -266,11 +266,13 @@ public class OpenIddictMongoDbAuthorizationStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetScopesAsync(TAuthorization authorization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(authorization);
 
-        return new(authorization.Scopes is { IsDefaultOrEmpty: false } scopes ? scopes : []);
+        return new(authorization.Scopes is { IsDefaultOrEmpty: false } scopes
+            ? scopes.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -520,11 +522,12 @@ public class OpenIddictMongoDbAuthorizationStore<
 
     /// <inheritdoc/>
     public virtual ValueTask SetScopesAsync(TAuthorization authorization,
-        ImmutableArray<string> scopes, CancellationToken cancellationToken)
+        ImmutableHashSet<string> scopes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(scopes);
 
-        authorization.Scopes = scopes is { IsDefaultOrEmpty: false } ? scopes : null;
+        authorization.Scopes = !scopes.IsEmpty ? [.. scopes] : null;
 
         return ValueTask.CompletedTask;
     }

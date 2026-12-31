@@ -5,6 +5,7 @@
  */
 
 using System.Buffers.Binary;
+using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -477,7 +478,7 @@ public class OpenIddictApplicationManagerTests
              .Returns(applications.ToAsyncEnumerable());
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://www.fabrikam.com/callback/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://www.fabrikam.com/callback/logout"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache.Object, logger, options, store.Object);
 
@@ -505,7 +506,7 @@ public class OpenIddictApplicationManagerTests
              .Returns(applications.ToAsyncEnumerable());
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://www.fabrikam.com/callback/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://www.fabrikam.com/callback/logout"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache.Object, logger, options, store.Object);
 
@@ -569,7 +570,7 @@ public class OpenIddictApplicationManagerTests
              .Returns(applications.ToAsyncEnumerable());
 
         store.Setup(store => store.GetRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://www.fabrikam.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://www.fabrikam.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache.Object, logger, options, store.Object);
 
@@ -597,7 +598,7 @@ public class OpenIddictApplicationManagerTests
              .Returns(applications.ToAsyncEnumerable());
 
         store.Setup(store => store.GetRedirectUrisAsync(applications[0], It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://www.fabrikam.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://www.fabrikam.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache.Object, logger, options, store.Object);
 
@@ -1281,6 +1282,24 @@ public class OpenIddictApplicationManagerTests
     }
 
     [Fact]
+    public async Task HasPermissionAndRequirementAsync_UseOrdinalComparison()
+    {
+        var application = new CustomApplication();
+        var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
+        ImmutableHashSet<string> values = [with(StringComparer.OrdinalIgnoreCase), "value"];
+        store.Setup(store => store.GetPermissionsAsync(application, It.IsAny<CancellationToken>())).ReturnsAsync(values);
+        store.Setup(store => store.GetRequirementsAsync(application, It.IsAny<CancellationToken>())).ReturnsAsync(values);
+        var manager = new OpenIddictApplicationManager<CustomApplication>(
+            Mock.Of<IOpenIddictApplicationCache<CustomApplication>>(), Mock.Of<ILogger<OpenIddictApplicationManager<CustomApplication>>>(),
+            Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(), store.Object);
+
+        Assert.True(await manager.HasPermissionAsync(application, "value"));
+        Assert.False(await manager.HasPermissionAsync(application, "VALUE"));
+        Assert.True(await manager.HasRequirementAsync(application, "value"));
+        Assert.False(await manager.HasRequirementAsync(application, "VALUE"));
+    }
+
+    [Fact]
     public async Task HasRequirementAsync_ThrowsAnExceptionForNullApplication()
     {
         // Arrange
@@ -1328,7 +1347,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRequirementsAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["requirement1", "requirement2"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "requirement1", "requirement2"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1745,10 +1764,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(string.Empty);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1790,10 +1809,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(string.Empty);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1822,10 +1841,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(string.Empty);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1854,10 +1873,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("unsupported-type");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1889,10 +1908,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("some-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1927,10 +1946,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync((JsonWebKeySet?) null);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -1968,10 +1987,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(jwks);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2003,10 +2022,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([string.Empty]);
+             .ReturnsAsync([with(StringComparer.Ordinal), string.Empty]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2038,10 +2057,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["not-an-absolute-uri"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "not-an-absolute-uri"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2073,10 +2092,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://client.contoso.com/callback#fragment"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://client.contoso.com/callback#fragment"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2108,10 +2127,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://client.contoso.com/callback?iss=https%3A%2F%2Fissuer.contoso.com"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://client.contoso.com/callback?iss=https%3A%2F%2Fissuer.contoso.com"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2143,10 +2162,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://client.contoso.com/logout#fragment"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://client.contoso.com/logout#fragment"]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2178,10 +2197,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync("hashed-secret");
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://client.contoso.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://client.contoso.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2219,10 +2238,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(jwks);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2254,10 +2273,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync(string.Empty);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://client.contoso.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://client.contoso.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -2461,10 +2480,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync((CustomApplication?) null);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.UpdateAsync(application, It.IsAny<CancellationToken>()))
              .Returns(ValueTask.CompletedTask);
@@ -2542,10 +2561,10 @@ public class OpenIddictApplicationManagerTests
              .ReturnsAsync((CustomApplication?) null);
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync([]);
+             .ReturnsAsync([with(StringComparer.Ordinal)]);
 
         store.Setup(store => store.UpdateAsync(application, It.IsAny<CancellationToken>()))
              .Returns(new ValueTask(Task.FromException(new InvalidOperationException("Concurrency conflict"))));
@@ -2984,7 +3003,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/logout"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -3006,7 +3025,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/logout"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -3028,7 +3047,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/Logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/Logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Web);
@@ -3053,7 +3072,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3077,7 +3096,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3101,7 +3120,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3125,7 +3144,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3149,7 +3168,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3173,7 +3192,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetPostLogoutRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/logout"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/logout"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Web);
@@ -3294,7 +3313,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -3316,7 +3335,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/callback"]);
 
         var manager = new OpenIddictApplicationManager<CustomApplication>(cache, logger, options, store.Object);
 
@@ -3338,7 +3357,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/Callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/Callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Web);
@@ -3363,7 +3382,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3387,7 +3406,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3411,7 +3430,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["https://contoso.com/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "https://contoso.com/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3435,7 +3454,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3459,7 +3478,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Native);
@@ -3483,7 +3502,7 @@ public class OpenIddictApplicationManagerTests
         var store = new Mock<IOpenIddictApplicationStore<CustomApplication>>();
 
         store.Setup(store => store.GetRedirectUrisAsync(application, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(["http://127.0.0.1/callback"]);
+             .ReturnsAsync([with(StringComparer.Ordinal), "http://127.0.0.1/callback"]);
 
         store.Setup(store => store.GetApplicationTypeAsync(application, It.IsAny<CancellationToken>()))
              .ReturnsAsync(ApplicationTypes.Web);

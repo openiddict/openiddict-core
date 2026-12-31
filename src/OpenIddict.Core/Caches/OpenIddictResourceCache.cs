@@ -145,8 +145,10 @@ public sealed class OpenIddictResourceCache<TResource> : IOpenIddictResourceCach
     }
 
     /// <inheritdoc/>
-    public IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));

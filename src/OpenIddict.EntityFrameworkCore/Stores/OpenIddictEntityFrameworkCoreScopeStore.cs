@@ -163,8 +163,10 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -175,10 +177,11 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
         async IAsyncEnumerable<TScope> ExecuteAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var context = await Context.GetDbContextAsync(cancellationToken);
+            var values = names.ToArray();
 
             await foreach (var scope in (
                 from scope in context.Set<TScope>().AsTracking()
-                where names.Contains(scope.Name!)
+                where values.Contains(scope.Name!)
                 select scope).AsAsyncEnumerable().WithCancellation(cancellationToken))
             {
                 yield return scope;
@@ -233,7 +236,7 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
 
         return new(scope.Descriptions is { Count: > 0 } descriptions
             ? descriptions.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -251,7 +254,7 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
 
         return new(scope.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -275,15 +278,19 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        return new(scope.Properties is { Count: > 0 } properties ? [.. properties] : []);
+        return new(scope.Properties is { Count: > 0 } properties
+            ? [with(StringComparer.Ordinal), .. properties]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask<ImmutableArray<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
+    public virtual ValueTask<ImmutableHashSet<string>> GetResourcesAsync(TScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        return new(scope.Resources is { Length: > 0 } resources ? [.. resources] : []);
+        return new(scope.Resources is { Length: > 0 } resources
+            ? resources.ToImmutableHashSet(StringComparer.Ordinal)
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>
@@ -413,11 +420,12 @@ public class OpenIddictEntityFrameworkCoreScopeStore<
     }
 
     /// <inheritdoc/>
-    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableArray<string> resources, CancellationToken cancellationToken)
+    public virtual ValueTask SetResourcesAsync(TScope scope, ImmutableHashSet<string> resources, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(resources);
 
-        scope.Resources = resources is { IsDefaultOrEmpty: false } ? [.. resources] : null;
+        scope.Resources = !resources.IsEmpty ? [.. resources] : null;
 
         return ValueTask.CompletedTask;
     }

@@ -558,7 +558,7 @@ public class OpenIddictSessionManagerTests
     {
         // Arrange
         var session = new CustomSession();
-        var properties = ImmutableDictionary<string, JsonElement>.Empty;
+        ImmutableDictionary<string, JsonElement> properties = [with(StringComparer.Ordinal)];
         var cache = Mock.Of<IOpenIddictSessionCache<CustomSession>>();
         var logger = Mock.Of<ILogger<OpenIddictSessionManager<CustomSession>>>();
         var options = Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>();

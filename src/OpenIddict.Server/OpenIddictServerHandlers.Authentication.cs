@@ -801,7 +801,7 @@ public static partial class OpenIddictServerHandlers
 
                 // Prevent response_type=none from being used with any other value.
                 // See https://openid.net/specs/oauth-v2-multiple-response-types-1_0.html#none for more information.
-                var types = context.Request.GetResponseTypes().ToHashSet(StringComparer.Ordinal);
+                var types = context.Request.GetResponseTypes();
                 if (types.Count is > 1 && types.Contains(ResponseTypes.None))
                 {
                     context.Logger.LogInformation(6212, SR.GetResourceString(SR.ID6212), context.Request.ResponseType);
@@ -1123,7 +1123,7 @@ public static partial class OpenIddictServerHandlers
 
                 // Reject requests specifying an unsupported prompt value.
                 // See https://openid.net/specs/openid-connect-prompt-create-1_0.html#section-4.1 for more information.
-                foreach (var value in context.Request.GetPromptValues().ToHashSet(StringComparer.Ordinal))
+                foreach (var value in context.Request.GetPromptValues())
                 {
                     if (!context.Options.PromptValues.Contains(value))
                     {
@@ -1372,7 +1372,7 @@ public static partial class OpenIddictServerHandlers
                 if (string.IsNullOrEmpty(context.RedirectUri))
                 {
                     var uris = await manager.GetRedirectUrisAsync(application, context.CancellationToken);
-                    if (uris.Length is not 1)
+                    if (uris.Count is not 1)
                     {
                         context.Logger.LogInformation(6033, SR.GetResourceString(SR.ID6033), Parameters.RedirectUri);
 
@@ -1384,7 +1384,7 @@ public static partial class OpenIddictServerHandlers
                         return;
                     }
 
-                    context.SetRedirectUri(uris[0]);
+                    context.SetRedirectUri(uris.Single());
 
                     return;
                 }
@@ -1427,8 +1427,7 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If all the specified scopes are registered in the options, avoid making a database lookup.
-                var scopes = context.Request.GetScopes().ToHashSet(StringComparer.Ordinal);
-                scopes.ExceptWith(context.Options.Scopes);
+                var scopes = context.Request.GetScopes().Except(context.Options.Scopes);
 
                 // Note: the remaining scopes are only checked if the degraded mode was not enabled,
                 // as this requires using the scope manager, which is never used with the degraded mode,
@@ -1438,12 +1437,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictScopeManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var scope in manager.FindByNamesAsync([.. scopes], context.CancellationToken))
+                    await foreach (var scope in manager.FindByNamesAsync(scopes, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(scope, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            scopes.Remove(name);
+                            scopes = scopes.Remove(name);
                         }
                     }
                 }
@@ -1489,9 +1488,9 @@ public static partial class OpenIddictServerHandlers
                 // Note: System.Uri automatically appends a trailing slash to the absolute representation of URIs
                 // that don't have a path (e.g https://fabrikam.com). To ensure the resource can be specified in
                 // requests exactly as it was registered, the original representation is also considered valid.
-                var resources = context.Request.GetResources().ToHashSet(StringComparer.Ordinal);
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.OriginalString));
+                var resources = context.Request.GetResources()
+                    .Except(context.Options.Resources.Select(static resource => resource.OriginalString))
+                    .Except(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
 
                 // Note: the remaining resources are only checked if the degraded mode was not enabled,
                 // as this requires using the resource manager, which is never used with the degraded mode,
@@ -1501,12 +1500,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictResourceManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var resource in manager.FindByNamesAsync([.. resources], context.CancellationToken))
+                    await foreach (var resource in manager.FindByNamesAsync(resources, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(resource, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            resources.Remove(name);
+                            resources = resources.Remove(name);
                         }
                     }
                 }
@@ -1707,7 +1706,7 @@ public static partial class OpenIddictServerHandlers
                     return;
                 }
 
-                async ValueTask<bool> HasPermissionAsync(ImmutableArray<string> types)
+                async ValueTask<bool> HasPermissionAsync(ImmutableHashSet<string> types)
                 {
                     // Note: response type permissions are always prefixed with "rst:".
                     const string prefix = Permissions.Prefixes.ResponseType;
@@ -2750,7 +2749,7 @@ public static partial class OpenIddictServerHandlers
 
                 // Prevent response_type=none from being used with any other value.
                 // See https://openid.net/specs/oauth-v2-multiple-response-types-1_0.html#none for more information.
-                var types = context.Request.GetResponseTypes().ToHashSet(StringComparer.Ordinal);
+                var types = context.Request.GetResponseTypes();
                 if (types.Count is > 1 && types.Contains(ResponseTypes.None))
                 {
                     context.Logger.LogInformation(6260, SR.GetResourceString(SR.ID6260), context.Request.ResponseType);
@@ -3074,7 +3073,7 @@ public static partial class OpenIddictServerHandlers
 
                 // Reject requests specifying an unsupported prompt value.
                 // See https://openid.net/specs/openid-connect-prompt-create-1_0.html#section-4.1 for more information.
-                foreach (var value in context.Request.GetPromptValues().ToHashSet(StringComparer.Ordinal))
+                foreach (var value in context.Request.GetPromptValues())
                 {
                     if (!context.Options.PromptValues.Contains(value))
                     {
@@ -3381,7 +3380,7 @@ public static partial class OpenIddictServerHandlers
                 if (string.IsNullOrEmpty(context.RedirectUri))
                 {
                     var uris = await manager.GetRedirectUrisAsync(application, context.CancellationToken);
-                    if (uris.Length is not 1)
+                    if (uris.Count is not 1)
                     {
                         context.Logger.LogInformation(6240, SR.GetResourceString(SR.ID6240), Parameters.RedirectUri);
 
@@ -3393,7 +3392,7 @@ public static partial class OpenIddictServerHandlers
                         return;
                     }
 
-                    context.SetRedirectUri(uris[0]);
+                    context.SetRedirectUri(uris.Single());
 
                     return;
                 }
@@ -3436,8 +3435,7 @@ public static partial class OpenIddictServerHandlers
                 ArgumentNullException.ThrowIfNull(context);
 
                 // If all the specified scopes are registered in the options, avoid making a database lookup.
-                var scopes = context.Request.GetScopes().ToHashSet(StringComparer.Ordinal);
-                scopes.ExceptWith(context.Options.Scopes);
+                var scopes = context.Request.GetScopes().Except(context.Options.Scopes);
 
                 // Note: the remaining scopes are only checked if the degraded mode was not enabled,
                 // as this requires using the scope manager, which is never used with the degraded mode,
@@ -3447,12 +3445,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictScopeManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var scope in manager.FindByNamesAsync([.. scopes], context.CancellationToken))
+                    await foreach (var scope in manager.FindByNamesAsync(scopes, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(scope, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            scopes.Remove(name);
+                            scopes = scopes.Remove(name);
                         }
                     }
                 }
@@ -3498,9 +3496,9 @@ public static partial class OpenIddictServerHandlers
                 // Note: System.Uri automatically appends a trailing slash to the absolute representation of URIs
                 // that don't have a path (e.g https://fabrikam.com). To ensure the resource can be specified in
                 // requests exactly as it was registered, the original representation is also considered valid.
-                var resources = context.Request.GetResources().ToHashSet(StringComparer.Ordinal);
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
-                resources.ExceptWith(context.Options.Resources.Select(static resource => resource.OriginalString));
+                var resources = context.Request.GetResources()
+                    .Except(context.Options.Resources.Select(static resource => resource.OriginalString))
+                    .Except(context.Options.Resources.Select(static resource => resource.AbsoluteUri));
 
                 // Note: the remaining resources are only checked if the degraded mode was not enabled,
                 // as this requires using the resource manager, which is never used with the degraded mode,
@@ -3510,12 +3508,12 @@ public static partial class OpenIddictServerHandlers
                     var manager = context.ServiceProvider.GetService<IOpenIddictResourceManager>()
                         ?? throw new InvalidOperationException(SR.GetResourceString(SR.ID0016));
 
-                    await foreach (var resource in manager.FindByNamesAsync([.. resources], context.CancellationToken))
+                    await foreach (var resource in manager.FindByNamesAsync(resources, context.CancellationToken))
                     {
                         var name = await manager.GetNameAsync(resource, context.CancellationToken);
                         if (!string.IsNullOrEmpty(name))
                         {
-                            resources.Remove(name);
+                            resources = resources.Remove(name);
                         }
                     }
                 }

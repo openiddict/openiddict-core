@@ -50,7 +50,7 @@ public interface IOpenIddictScopeCache<TScope> where TScope : class
     /// <param name="names">The names associated with the scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>The scopes corresponding to the specified names.</returns>
-    IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken);
+    IAsyncEnumerable<TScope> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken);
 
     /// <summary>
     /// Retrieves all the scopes that contain the specified resource.

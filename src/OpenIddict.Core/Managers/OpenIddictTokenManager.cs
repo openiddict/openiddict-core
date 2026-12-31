@@ -754,25 +754,13 @@ public class OpenIddictTokenManager<TToken> : IOpenIddictTokenManager where TTok
     /// <param name="types">The expected types.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns><see langword="true"/> if the token has any of the specified types, <see langword="false"/> otherwise.</returns>
-    public virtual async ValueTask<bool> HasTypeAsync(TToken token, ImmutableArray<string> types, CancellationToken cancellationToken = default)
+    public virtual async ValueTask<bool> HasTypeAsync(TToken token, ImmutableHashSet<string> types, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(types);
 
         var type = await GetTypeAsync(token, cancellationToken);
-        if (string.IsNullOrEmpty(type))
-        {
-            return false;
-        }
-
-        for (var index = 0; index < types.Length; index++)
-        {
-            if (string.Equals(type, types[index], StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return !string.IsNullOrEmpty(type) && types.WithComparer(StringComparer.Ordinal).Contains(type);
     }
 
     /// <summary>
@@ -839,7 +827,7 @@ public class OpenIddictTokenManager<TToken> : IOpenIddictTokenManager where TTok
         await Store.SetCreationDateAsync(token, descriptor.CreationDate, cancellationToken);
         await Store.SetExpirationDateAsync(token, descriptor.ExpirationDate, cancellationToken);
         await Store.SetPayloadAsync(token, descriptor.Payload, cancellationToken);
-        await Store.SetPropertiesAsync(token, descriptor.Properties.ToImmutableDictionary(), cancellationToken);
+        await Store.SetPropertiesAsync(token, [with(StringComparer.Ordinal), .. descriptor.Properties], cancellationToken);
         await Store.SetRedemptionDateAsync(token, descriptor.RedemptionDate, cancellationToken);
         await Store.SetReferenceIdAsync(token, descriptor.ReferenceId, cancellationToken);
         await Store.SetSessionIdAsync(token, descriptor.SessionId, cancellationToken);
@@ -1336,7 +1324,7 @@ public class OpenIddictTokenManager<TToken> : IOpenIddictTokenManager where TTok
         => HasTypeAsync((TToken) token, type, cancellationToken);
 
     /// <inheritdoc/>
-    ValueTask<bool> IOpenIddictTokenManager.HasTypeAsync(object token, ImmutableArray<string> types, CancellationToken cancellationToken)
+    ValueTask<bool> IOpenIddictTokenManager.HasTypeAsync(object token, ImmutableHashSet<string> types, CancellationToken cancellationToken)
         => HasTypeAsync((TToken) token, types, cancellationToken);
 
     /// <inheritdoc/>

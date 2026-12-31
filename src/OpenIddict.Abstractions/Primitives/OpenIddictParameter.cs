@@ -430,12 +430,12 @@ public readonly struct OpenIddictParameter : IEquatable<OpenIddictParameter>
                 is JsonElement { ValueKind: JsonValueKind.Object } element
                 => GetParametersFromJsonElement(element),
 
-            _ => ImmutableDictionary<string, OpenIddictParameter>.Empty
+            _ => (ImmutableDictionary<string, OpenIddictParameter>) [with(StringComparer.Ordinal)]
         };
 
         static IReadOnlyDictionary<string, OpenIddictParameter> GetParametersFromJsonElement(JsonElement element)
         {
-            var parameters = new Dictionary<string, OpenIddictParameter>(StringComparer.Ordinal);
+            Dictionary<string, OpenIddictParameter> parameters = [with(StringComparer.Ordinal)];
 
             foreach (var property in element.EnumerateObject())
             {

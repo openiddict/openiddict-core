@@ -39,7 +39,7 @@ public class OpenIddictValidationOwinIntegrationTests : OpenIddictValidationInte
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal([with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)
@@ -79,7 +79,7 @@ public class OpenIddictValidationOwinIntegrationTests : OpenIddictValidationInte
                 builder.UseInlineHandler(context =>
                 {
                     Assert.Equal("access_token", context.Token);
-                    Assert.Equal([TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
+                    Assert.Equal([with(StringComparer.Ordinal), TokenTypeIdentifiers.AccessToken], context.ValidTokenTypes);
 
                     context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
                         .SetTokenType(TokenTypeIdentifiers.AccessToken)

@@ -399,7 +399,9 @@ public class OpenIddictEntityFrameworkCoreTokenStore<
     {
         ArgumentNullException.ThrowIfNull(token);
 
-        return new(token.Properties is { Count: > 0 } properties ? [.. properties] : []);
+        return new(token.Properties is { Count: > 0 } properties
+            ? [with(StringComparer.Ordinal), .. properties]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>

@@ -85,7 +85,7 @@ public sealed class OpenIddictAuthorizationCache<TAuthorization> : IOpenIddictAu
     /// <inheritdoc/>
     public async IAsyncEnumerable<TAuthorization> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, [EnumeratorCancellation] CancellationToken cancellationToken)
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // Note: this method is only partially cached.
 

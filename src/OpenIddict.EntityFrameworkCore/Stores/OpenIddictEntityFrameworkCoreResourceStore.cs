@@ -163,8 +163,10 @@ public class OpenIddictEntityFrameworkCoreResourceStore<
     }
 
     /// <inheritdoc/>
-    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableArray<string> names, CancellationToken cancellationToken)
+    public virtual IAsyncEnumerable<TResource> FindByNamesAsync(ImmutableHashSet<string> names, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(names);
+
         if (names.Any(string.IsNullOrEmpty))
         {
             throw new ArgumentException(SR.GetResourceString(SR.ID0203), nameof(names));
@@ -175,10 +177,11 @@ public class OpenIddictEntityFrameworkCoreResourceStore<
         async IAsyncEnumerable<TResource> ExecuteAsync([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var context = await Context.GetDbContextAsync(cancellationToken);
+            var values = names.ToArray();
 
             await foreach (var resource in (
                 from resource in context.Set<TResource>().AsTracking()
-                where names.Contains(resource.Name!)
+                where values.Contains(resource.Name!)
                 select resource).AsAsyncEnumerable().WithCancellation(cancellationToken))
             {
                 yield return resource;
@@ -213,7 +216,7 @@ public class OpenIddictEntityFrameworkCoreResourceStore<
 
         return new(resource.Descriptions is { Count: > 0 } descriptions
             ? descriptions.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -231,7 +234,7 @@ public class OpenIddictEntityFrameworkCoreResourceStore<
 
         return new(resource.DisplayNames is { Count: > 0 } names
             ? names.ToImmutableDictionary(static pair => CultureInfo.GetCultureInfo(pair.Key), static pair => pair.Value)
-            : []);
+            : [with(EqualityComparer<CultureInfo>.Default)]);
     }
 
     /// <inheritdoc/>
@@ -255,7 +258,9 @@ public class OpenIddictEntityFrameworkCoreResourceStore<
     {
         ArgumentNullException.ThrowIfNull(resource);
 
-        return new(resource.Properties is { Count: > 0 } properties ? [.. properties] : []);
+        return new(resource.Properties is { Count: > 0 } properties
+            ? [with(StringComparer.Ordinal), .. properties]
+            : [with(StringComparer.Ordinal)]);
     }
 
     /// <inheritdoc/>

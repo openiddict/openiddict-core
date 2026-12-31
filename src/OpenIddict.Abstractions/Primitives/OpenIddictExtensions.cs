@@ -27,44 +27,69 @@ public static class OpenIddictExtensions
     /// Extracts the authentication context class values from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
+    /// <returns>An ordered array of authentication context class values.</returns>
     public static ImmutableArray<string> GetAcrValues(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return GetValues(request.AcrValues, Separators.Space);
+        if (string.IsNullOrEmpty(request.AcrValues))
+        {
+            return [];
+        }
+
+        HashSet<string> set = [with(StringComparer.Ordinal)];
+        var builder = ImmutableArray.CreateBuilder<string>();
+
+        foreach (var element in new StringTokenizer(request.AcrValues, Separators.Space))
+        {
+            var segment = Trim(element, Separators.Space);
+            if (!segment.HasValue || segment.Length is 0)
+            {
+                continue;
+            }
+
+            if (set.Add(segment.Value))
+            {
+                builder.Add(segment.Value);
+            }
+        }
+
+        return builder.ToImmutable();
     }
 
     /// <summary>
     /// Extracts the audiences from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
-    public static ImmutableArray<string> GetAudiences(this OpenIddictRequest request)
+    /// <returns>An unordered set of audiences using case-sensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetAudiences(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.Audiences is not { IsDefaultOrEmpty: false } audiences)
         {
-            return [];
+            return [with(StringComparer.Ordinal)];
         }
 
-        HashSet<string> set = [];
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         foreach (var audience in audiences)
         {
             if (!string.IsNullOrEmpty(audience))
             {
-                set.Add(audience);
+                builder.Add(audience);
             }
         }
 
-        return [.. set];
+        return builder.ToImmutable();
     }
 
     /// <summary>
     /// Extracts the prompt values from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
-    public static ImmutableArray<string> GetPromptValues(this OpenIddictRequest request)
+    /// <returns>An unordered set of values using case-sensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetPromptValues(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -75,33 +100,35 @@ public static class OpenIddictExtensions
     /// Extracts the resources from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
-    public static ImmutableArray<string> GetResources(this OpenIddictRequest request)
+    /// <returns>An unordered set of resources using case-sensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetResources(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.Resources is not { IsDefaultOrEmpty: false } resources)
         {
-            return [];
+            return [with(StringComparer.Ordinal)];
         }
 
-        HashSet<string> set = [];
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         foreach (var resource in resources)
         {
             if (!string.IsNullOrEmpty(resource))
             {
-                set.Add(resource);
+                builder.Add(resource);
             }
         }
 
-        return [.. set];
+        return builder.ToImmutable();
     }
 
     /// <summary>
     /// Extracts the response types from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
-    public static ImmutableArray<string> GetResponseTypes(this OpenIddictRequest request)
+    /// <returns>An unordered set of response types using case-sensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetResponseTypes(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -112,7 +139,8 @@ public static class OpenIddictExtensions
     /// Extracts the scopes from an <see cref="OpenIddictRequest"/>.
     /// </summary>
     /// <param name="request">The <see cref="OpenIddictRequest"/> instance.</param>
-    public static ImmutableArray<string> GetScopes(this OpenIddictRequest request)
+    /// <returns>An unordered set of scopes using case-sensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetScopes(this OpenIddictRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -142,22 +170,7 @@ public static class OpenIddictExtensions
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(audience);
 
-        var audiences = request.Audiences;
-        if (audiences is null or [])
-        {
-            return false;
-        }
-
-        for (var index = 0; index < audiences.Value.Length; index++)
-        {
-            if (audiences.Value[index] is { Length: > 0 } value &&
-                string.Equals(value, audience, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return GetAudiences(request).Contains(audience);
     }
 
     /// <summary>
@@ -183,22 +196,7 @@ public static class OpenIddictExtensions
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(resource);
 
-        var resources = request.Resources;
-        if (resources is null or [])
-        {
-            return false;
-        }
-
-        for (var index = 0; index < resources.Value.Length; index++)
-        {
-            if (resources.Value[index] is { Length: > 0 } value &&
-                string.Equals(value, resource, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return GetResources(request).Contains(resource);
     }
 
     /// <summary>
@@ -543,8 +541,8 @@ public static class OpenIddictExtensions
     /// Gets the destinations associated with a claim.
     /// </summary>
     /// <param name="claim">The <see cref="Claim"/> instance.</param>
-    /// <returns>The destinations associated with the claim.</returns>
-    public static ImmutableArray<string> GetDestinations(this Claim claim)
+    /// <returns>An unordered set of destinations using case-insensitive ordinal comparison.</returns>
+    public static ImmutableHashSet<string> GetDestinations(this Claim claim)
     {
         ArgumentNullException.ThrowIfNull(claim);
 
@@ -552,21 +550,20 @@ public static class OpenIddictExtensions
 
         if (string.IsNullOrEmpty(destinations))
         {
-            return [];
+            return [with(StringComparer.OrdinalIgnoreCase)];
         }
 
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.OrdinalIgnoreCase);
+
         using var document = JsonDocument.Parse(destinations);
-        var builder = ImmutableArray.CreateBuilder<string>(document.RootElement.GetArrayLength());
 
         foreach (var element in document.RootElement.EnumerateArray())
         {
             var value = element.GetString();
-            if (string.IsNullOrEmpty(value) || builder.Contains(value, StringComparer.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(value))
             {
-                continue;
+                builder.Add(value);
             }
-
-            builder.Add(value);
         }
 
         return builder.ToImmutable();
@@ -609,11 +606,12 @@ public static class OpenIddictExtensions
     /// <param name="claim">The <see cref="Claim"/> instance.</param>
     /// <param name="destinations">The destinations.</param>
     [OverloadResolutionPriority(0)]
-    public static Claim SetDestinations(this Claim claim, ImmutableArray<string> destinations)
+    public static Claim SetDestinations(this Claim claim, ImmutableHashSet<string> destinations)
     {
         ArgumentNullException.ThrowIfNull(claim);
+        ArgumentNullException.ThrowIfNull(destinations);
 
-        if (destinations.IsDefaultOrEmpty)
+        if (destinations.IsEmpty)
         {
             claim.Properties.Remove(Properties.Destinations);
 
@@ -653,34 +651,25 @@ public static class OpenIddictExtensions
     /// <param name="claim">The <see cref="Claim"/> instance.</param>
     /// <param name="destinations">The destinations.</param>
     [OverloadResolutionPriority(-1)]
-    public static Claim SetDestinations(this Claim claim, params string[]? destinations)
-        => claim.SetDestinations([.. destinations ?? []]);
-
-    /// <summary>
-    /// Adds specific destinations to a claim.
-    /// </summary>
-    /// <param name="claim">The <see cref="Claim"/> instance.</param>
-    /// <param name="destinations">The destinations.</param>
-    [OverloadResolutionPriority(-2)]
-    public static Claim SetDestinations(this Claim claim, IEnumerable<string>? destinations)
-        => claim.SetDestinations([.. destinations ?? []]);
+    public static Claim SetDestinations(this Claim claim, params IEnumerable<string>? destinations)
+        => claim.SetDestinations((destinations ?? []).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Gets the destinations associated with all the claims of the given identity.
     /// </summary>
     /// <param name="identity">The identity.</param>
-    /// <returns>The destinations, returned as a flattened dictionary.</returns>
-    public static ImmutableDictionary<string, ImmutableArray<string>> GetDestinations(this ClaimsIdentity identity)
+    /// <returns>A flattened dictionary of unordered, case-insensitive destination sets.</returns>
+    public static ImmutableDictionary<string, ImmutableHashSet<string>> GetDestinations(this ClaimsIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
 
-        var builder = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
+        var builder = ImmutableDictionary.CreateBuilder<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
 
         foreach (var group in identity.Claims.GroupBy(claim => claim.Type, StringComparer.Ordinal))
         {
             var claims = group.ToList();
 
-            var destinations = new HashSet<string>(claims[0].GetDestinations(), StringComparer.OrdinalIgnoreCase);
+            var destinations = claims[0].GetDestinations();
             if (destinations.Count is not 0)
             {
                 // Ensure the other claims of the same type use the same exact destinations.
@@ -692,7 +681,7 @@ public static class OpenIddictExtensions
                     }
                 }
 
-                builder.Add(group.Key, [.. destinations]);
+                builder.Add(group.Key, destinations);
             }
         }
 
@@ -703,18 +692,18 @@ public static class OpenIddictExtensions
     /// Gets the destinations associated with all the claims of the given principal.
     /// </summary>
     /// <param name="principal">The principal.</param>
-    /// <returns>The destinations, returned as a flattened dictionary.</returns>
-    public static ImmutableDictionary<string, ImmutableArray<string>> GetDestinations(this ClaimsPrincipal principal)
+    /// <returns>A flattened dictionary of unordered, case-insensitive destination sets.</returns>
+    public static ImmutableDictionary<string, ImmutableHashSet<string>> GetDestinations(this ClaimsPrincipal principal)
     {
         ArgumentNullException.ThrowIfNull(principal);
 
-        var builder = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
+        var builder = ImmutableDictionary.CreateBuilder<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
 
         foreach (var group in principal.Claims.GroupBy(claim => claim.Type, StringComparer.Ordinal))
         {
             var claims = group.ToList();
 
-            var destinations = new HashSet<string>(claims[0].GetDestinations(), StringComparer.OrdinalIgnoreCase);
+            var destinations = claims[0].GetDestinations();
             if (destinations.Count is not 0)
             {
                 // Ensure the other claims of the same type use the same exact destinations.
@@ -726,7 +715,7 @@ public static class OpenIddictExtensions
                     }
                 }
 
-                builder.Add(group.Key, [.. destinations]);
+                builder.Add(group.Key, destinations);
             }
         }
 
@@ -740,7 +729,7 @@ public static class OpenIddictExtensions
     /// <param name="destinations">The destinations, as a flattened dictionary.</param>
     /// <returns>The identity.</returns>
     public static ClaimsIdentity SetDestinations(this ClaimsIdentity identity,
-        ImmutableDictionary<string, ImmutableArray<string>> destinations)
+        ImmutableDictionary<string, ImmutableHashSet<string>> destinations)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(destinations);
@@ -764,7 +753,7 @@ public static class OpenIddictExtensions
     /// <param name="destinations">The destinations, as a flattened dictionary.</param>
     /// <returns>The principal.</returns>
     public static ClaimsPrincipal SetDestinations(this ClaimsPrincipal principal,
-        ImmutableDictionary<string, ImmutableArray<string>> destinations)
+        ImmutableDictionary<string, ImmutableHashSet<string>> destinations)
     {
         ArgumentNullException.ThrowIfNull(principal);
         ArgumentNullException.ThrowIfNull(destinations);
@@ -1281,7 +1270,7 @@ public static class OpenIddictExtensions
     /// <param name="type">The type associated with the claims.</param>
     /// <param name="values">The values associated with the claims.</param>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity AddClaims(this ClaimsIdentity identity, string type, ImmutableArray<string> values)
+    public static ClaimsIdentity AddClaims(this ClaimsIdentity identity, string type, ImmutableHashSet<string> values)
         => identity.AddClaims(type, values, ClaimsIdentity.DefaultIssuer);
 
     /// <summary>
@@ -1291,7 +1280,7 @@ public static class OpenIddictExtensions
     /// <param name="type">The type associated with the claims.</param>
     /// <param name="values">The values associated with the claims.</param>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal AddClaims(this ClaimsPrincipal principal, string type, ImmutableArray<string> values)
+    public static ClaimsPrincipal AddClaims(this ClaimsPrincipal principal, string type, ImmutableHashSet<string> values)
         => principal.AddClaims(type, values, ClaimsIdentity.DefaultIssuer);
 
     /// <summary>
@@ -1302,26 +1291,21 @@ public static class OpenIddictExtensions
     /// <param name="values">The values associated with the claims.</param>
     /// <param name="issuer">The issuer associated with the claims.</param>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity AddClaims(this ClaimsIdentity identity, string type, ImmutableArray<string> values, string issuer)
+    public static ClaimsIdentity AddClaims(this ClaimsIdentity identity, string type, ImmutableHashSet<string> values, string issuer)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
 
-        var set = new HashSet<string>(StringComparer.Ordinal);
-
-        for (var index = 0; index < values.Length; index++)
+        foreach (var value in values.WithComparer(StringComparer.Ordinal))
         {
-            var item = values[index];
-            if (set.Add(item))
-            {
-                identity.AddClaim(new Claim(
-                    type          : type,
-                    value         : item,
-                    valueType     : ClaimValueTypes.String,
-                    issuer        : issuer,
-                    originalIssuer: issuer,
-                    subject       : identity));
-            }
+            identity.AddClaim(new Claim(
+                type          : type,
+                value         : value,
+                valueType     : ClaimValueTypes.String,
+                issuer        : issuer,
+                originalIssuer: issuer,
+                subject       : identity));
         }
 
         return identity;
@@ -1336,10 +1320,11 @@ public static class OpenIddictExtensions
     /// <param name="issuer">The issuer associated with the claims.</param>
     [OverloadResolutionPriority(0)]
     public static ClaimsPrincipal AddClaims(this ClaimsPrincipal principal,
-        string type, ImmutableArray<string> values, string issuer)
+        string type, ImmutableHashSet<string> values, string issuer)
     {
         ArgumentNullException.ThrowIfNull(principal);
         ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
 
         if (principal.Identity is not ClaimsIdentity identity)
         {
@@ -1349,6 +1334,38 @@ public static class OpenIddictExtensions
         identity.AddClaims(type, values, issuer);
 
         return principal;
+    }
+
+    /// <summary>
+    /// Adds claims to a given identity.
+    /// </summary>
+    /// <param name="identity">The identity.</param>
+    /// <param name="type">The type associated with the claims.</param>
+    /// <param name="values">The values associated with the claims.</param>
+    [OverloadResolutionPriority(-1)]
+    public static ClaimsIdentity AddClaims(this ClaimsIdentity identity, string type, params IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
+
+        return identity.AddClaims(type, values.ToImmutableHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Adds claims to a given principal.
+    /// </summary>
+    /// <param name="principal">The principal.</param>
+    /// <param name="type">The type associated with the claims.</param>
+    /// <param name="values">The values associated with the claims.</param>
+    [OverloadResolutionPriority(-1)]
+    public static ClaimsPrincipal AddClaims(this ClaimsPrincipal principal, string type, params IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
+
+        return principal.AddClaims(type, values.ToImmutableHashSet(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -1386,7 +1403,7 @@ public static class OpenIddictExtensions
             throw new ArgumentException(SR.GetResourceString(SR.ID0185), nameof(value));
         }
 
-        var set = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> set = [with(StringComparer.Ordinal)];
 
         foreach (var element in value.EnumerateArray())
         {
@@ -1467,7 +1484,7 @@ public static class OpenIddictExtensions
         ArgumentNullException.ThrowIfNull(value);
         ArgumentException.ThrowIfNullOrEmpty(type);
 
-        var set = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> set = [with(StringComparer.Ordinal)];
 
         foreach (var node in value)
         {
@@ -1612,13 +1629,13 @@ public static class OpenIddictExtensions
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="type">The type associated with the claims.</param>
-    /// <returns>The claim values.</returns>
-    public static ImmutableArray<string> GetClaims(this ClaimsIdentity identity, string type)
+    /// <returns>An unordered set of claim values using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetClaims(this ClaimsIdentity identity, string type)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrEmpty(type);
 
-        var builder = ImmutableArray.CreateBuilder<string>();
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         foreach (var claim in identity.FindAll(type))
         {
@@ -1635,15 +1652,11 @@ public static class OpenIddictExtensions
 
                 foreach (var item in document.RootElement.EnumerateArray())
                 {
-                    var value = item.ToString();
-                    if (!builder.Contains(value))
-                    {
-                        builder.Add(value);
-                    }
+                    builder.Add(item.ToString());
                 }
             }
 
-            else if (!builder.Contains(claim.Value))
+            else
             {
                 builder.Add(claim.Value);
             }
@@ -1657,13 +1670,13 @@ public static class OpenIddictExtensions
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="type">The type associated with the claims.</param>
-    /// <returns>The claim values.</returns>
-    public static ImmutableArray<string> GetClaims(this ClaimsPrincipal principal, string type)
+    /// <returns>An unordered set of claim values using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetClaims(this ClaimsPrincipal principal, string type)
     {
         ArgumentNullException.ThrowIfNull(principal);
         ArgumentException.ThrowIfNullOrEmpty(type);
 
-        var builder = ImmutableArray.CreateBuilder<string>();
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         foreach (var claim in principal.FindAll(type))
         {
@@ -1680,15 +1693,11 @@ public static class OpenIddictExtensions
 
                 foreach (var item in document.RootElement.EnumerateArray())
                 {
-                    var value = item.ToString();
-                    if (!builder.Contains(value))
-                    {
-                        builder.Add(value);
-                    }
+                    builder.Add(item.ToString());
                 }
             }
 
-            else if (!builder.Contains(claim.Value))
+            else
             {
                 builder.Add(claim.Value);
             }
@@ -2174,7 +2183,7 @@ public static class OpenIddictExtensions
     /// <param name="values">The values associated with the claims.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity SetClaims(this ClaimsIdentity identity, string type, ImmutableArray<string> values)
+    public static ClaimsIdentity SetClaims(this ClaimsIdentity identity, string type, ImmutableHashSet<string> values)
         => identity.SetClaims(type, values, ClaimsIdentity.DefaultIssuer);
 
     /// <summary>
@@ -2185,7 +2194,7 @@ public static class OpenIddictExtensions
     /// <param name="values">The values associated with the claims.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal SetClaims(this ClaimsPrincipal principal, string type, ImmutableArray<string> values)
+    public static ClaimsPrincipal SetClaims(this ClaimsPrincipal principal, string type, ImmutableHashSet<string> values)
         => principal.SetClaims(type, values, ClaimsIdentity.DefaultIssuer);
 
     /// <summary>
@@ -2198,14 +2207,15 @@ public static class OpenIddictExtensions
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
     public static ClaimsIdentity SetClaims(this ClaimsIdentity identity,
-        string type, ImmutableArray<string> values, string issuer)
+        string type, ImmutableHashSet<string> values, string issuer)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
 
         identity.RemoveClaims(type);
 
-        foreach (var value in values.Distinct(StringComparer.Ordinal))
+        foreach (var value in values.WithComparer(StringComparer.Ordinal))
         {
             identity.AddClaim(type, value, issuer);
         }
@@ -2223,19 +2233,54 @@ public static class OpenIddictExtensions
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
     public static ClaimsPrincipal SetClaims(this ClaimsPrincipal principal,
-        string type, ImmutableArray<string> values, string issuer)
+        string type, ImmutableHashSet<string> values, string issuer)
     {
         ArgumentNullException.ThrowIfNull(principal);
         ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
 
         principal.RemoveClaims(type);
 
-        foreach (var value in values.Distinct(StringComparer.Ordinal))
+        foreach (var value in values.WithComparer(StringComparer.Ordinal))
         {
             principal.AddClaim(type, value, issuer);
         }
 
         return principal;
+    }
+
+    /// <summary>
+    /// Sets the claim values corresponding to the given type.
+    /// </summary>
+    /// <param name="identity">The identity.</param>
+    /// <param name="type">The type associated with the claims.</param>
+    /// <param name="values">The values associated with the claims.</param>
+    /// <returns>The claims identity.</returns>
+    [OverloadResolutionPriority(-1)]
+    public static ClaimsIdentity SetClaims(this ClaimsIdentity identity, string type, params IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
+
+        return identity.SetClaims(type, values.ToImmutableHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Sets the claim values corresponding to the given type.
+    /// </summary>
+    /// <param name="principal">The principal.</param>
+    /// <param name="type">The type associated with the claims.</param>
+    /// <param name="values">The values associated with the claims.</param>
+    /// <returns>The claims identity.</returns>
+    [OverloadResolutionPriority(-1)]
+    public static ClaimsPrincipal SetClaims(this ClaimsPrincipal principal, string type, params IEnumerable<string> values)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(values);
+
+        return principal.SetClaims(type, values.ToImmutableHashSet(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -2469,67 +2514,67 @@ public static class OpenIddictExtensions
     }
 
     /// <summary>
-    /// Gets the audiences list stored in the claims identity.
+    /// Gets the audiences stored in the claims identity.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
-    /// <returns>The audiences list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetAudiences(this ClaimsIdentity identity)
+    /// <returns>An unordered set of audiences using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetAudiences(this ClaimsIdentity identity)
         => identity.GetClaims(Claims.Private.Audience);
 
     /// <summary>
-    /// Gets the audiences list stored in the claims principal.
+    /// Gets the audiences stored in the claims principal.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
-    /// <returns>The audiences list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetAudiences(this ClaimsPrincipal principal)
+    /// <returns>An unordered set of audiences using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetAudiences(this ClaimsPrincipal principal)
         => principal.GetClaims(Claims.Private.Audience);
 
     /// <summary>
-    /// Gets the presenters list stored in the claims identity.
+    /// Gets the presenters stored in the claims identity.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
-    /// <returns>The presenters list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetPresenters(this ClaimsIdentity identity)
+    /// <returns>An unordered set of presenters using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetPresenters(this ClaimsIdentity identity)
         => identity.GetClaims(Claims.Private.Presenter);
 
     /// <summary>
-    /// Gets the presenters list stored in the claims principal.
+    /// Gets the presenters stored in the claims principal.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
-    /// <returns>The presenters list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetPresenters(this ClaimsPrincipal principal)
+    /// <returns>An unordered set of presenters using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetPresenters(this ClaimsPrincipal principal)
         => principal.GetClaims(Claims.Private.Presenter);
 
     /// <summary>
-    /// Gets the resources list stored in the claims identity.
+    /// Gets the resources stored in the claims identity.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
-    /// <returns>The resources list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetResources(this ClaimsIdentity identity)
+    /// <returns>An unordered set of resources using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetResources(this ClaimsIdentity identity)
         => identity.GetClaims(Claims.Private.Resource);
 
     /// <summary>
-    /// Gets the resources list stored in the claims principal.
+    /// Gets the resources stored in the claims principal.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
-    /// <returns>The resources list or an empty set if the claims cannot be found.</returns>
-    public static ImmutableArray<string> GetResources(this ClaimsPrincipal principal)
+    /// <returns>An unordered set of resources using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetResources(this ClaimsPrincipal principal)
         => principal.GetClaims(Claims.Private.Resource);
 
     /// <summary>
-    /// Gets the scopes list stored in the claims identity.
+    /// Gets the scopes stored in the claims identity.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
-    /// <returns>The scopes list or an empty set if the claim cannot be found.</returns>
-    public static ImmutableArray<string> GetScopes(this ClaimsIdentity identity)
+    /// <returns>An unordered set of scopes using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetScopes(this ClaimsIdentity identity)
         => identity.GetClaims(Claims.Private.Scope);
 
     /// <summary>
-    /// Gets the scopes list stored in the claims principal.
+    /// Gets the scopes stored in the claims principal.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
-    /// <returns>The scopes list or an empty set if the claim cannot be found.</returns>
-    public static ImmutableArray<string> GetScopes(this ClaimsPrincipal principal)
+    /// <returns>An unordered set of scopes using case-sensitive ordinal comparison, or an empty set if no claims are found.</returns>
+    public static ImmutableHashSet<string> GetScopes(this ClaimsPrincipal principal)
         => principal.GetClaims(Claims.Private.Scope);
 
     /// <summary>
@@ -2917,268 +2962,180 @@ public static class OpenIddictExtensions
         => principal.SetClaim(Claims.Private.ExpirationDate, date?.ToString("r", CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// Sets the audiences list in the claims identity.
+    /// Sets the audiences in the claims identity.
     /// Note: this method automatically excludes duplicate audiences.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="audiences">The audiences to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity SetAudiences(this ClaimsIdentity identity, ImmutableArray<string> audiences)
+    public static ClaimsIdentity SetAudiences(this ClaimsIdentity identity, ImmutableHashSet<string> audiences)
         => identity.SetClaims(Claims.Private.Audience, audiences);
 
     /// <summary>
-    /// Sets the audiences list in the claims principal.
+    /// Sets the audiences in the claims principal.
     /// Note: this method automatically excludes duplicate audiences.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="audiences">The audiences to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal SetAudiences(this ClaimsPrincipal principal, ImmutableArray<string> audiences)
+    public static ClaimsPrincipal SetAudiences(this ClaimsPrincipal principal, ImmutableHashSet<string> audiences)
         => principal.SetClaims(Claims.Private.Audience, audiences);
 
     /// <summary>
-    /// Sets the audiences list in the claims identity.
+    /// Sets the audiences in the claims identity.
     /// Note: this method automatically excludes duplicate audiences.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="audiences">The audiences to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsIdentity SetAudiences(this ClaimsIdentity identity, params string[]? audiences)
-        => identity.SetAudiences([.. audiences ?? []]);
+    public static ClaimsIdentity SetAudiences(this ClaimsIdentity identity, params IEnumerable<string>? audiences)
+        => identity.SetAudiences((audiences ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the audiences list in the claims principal.
+    /// Sets the audiences in the claims principal.
     /// Note: this method automatically excludes duplicate audiences.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="audiences">The audiences to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsPrincipal SetAudiences(this ClaimsPrincipal principal, params string[]? audiences)
-        => principal.SetAudiences([.. audiences ?? []]);
+    public static ClaimsPrincipal SetAudiences(this ClaimsPrincipal principal, params IEnumerable<string>? audiences)
+        => principal.SetAudiences((audiences ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the audiences list in the claims identity.
-    /// Note: this method automatically excludes duplicate audiences.
-    /// </summary>
-    /// <param name="identity">The claims identity.</param>
-    /// <param name="audiences">The audiences to store.</param>
-    /// <returns>The claims identity.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsIdentity SetAudiences(this ClaimsIdentity identity, IEnumerable<string>? audiences)
-        => identity.SetAudiences([.. audiences ?? []]);
-
-    /// <summary>
-    /// Sets the audiences list in the claims principal.
-    /// Note: this method automatically excludes duplicate audiences.
-    /// </summary>
-    /// <param name="principal">The claims principal.</param>
-    /// <param name="audiences">The audiences to store.</param>
-    /// <returns>The claims principal.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsPrincipal SetAudiences(this ClaimsPrincipal principal, IEnumerable<string>? audiences)
-        => principal.SetAudiences([.. audiences ?? []]);
-
-    /// <summary>
-    /// Sets the presenters list in the claims identity.
+    /// Sets the presenters in the claims identity.
     /// Note: this method automatically excludes duplicate presenters.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="presenters">The presenters to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity SetPresenters(this ClaimsIdentity identity, ImmutableArray<string> presenters)
+    public static ClaimsIdentity SetPresenters(this ClaimsIdentity identity, ImmutableHashSet<string> presenters)
         => identity.SetClaims(Claims.Private.Presenter, presenters);
 
     /// <summary>
-    /// Sets the presenters list in the claims principal.
+    /// Sets the presenters in the claims principal.
     /// Note: this method automatically excludes duplicate presenters.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="presenters">The presenters to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal SetPresenters(this ClaimsPrincipal principal, ImmutableArray<string> presenters)
+    public static ClaimsPrincipal SetPresenters(this ClaimsPrincipal principal, ImmutableHashSet<string> presenters)
         => principal.SetClaims(Claims.Private.Presenter, presenters);
 
     /// <summary>
-    /// Sets the presenters list in the claims identity.
+    /// Sets the presenters in the claims identity.
     /// Note: this method automatically excludes duplicate presenters.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="presenters">The presenters to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsIdentity SetPresenters(this ClaimsIdentity identity, params string[]? presenters)
-        => identity.SetPresenters([.. presenters ?? []]);
+    public static ClaimsIdentity SetPresenters(this ClaimsIdentity identity, params IEnumerable<string>? presenters)
+        => identity.SetPresenters((presenters ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the presenters list in the claims principal.
+    /// Sets the presenters in the claims principal.
     /// Note: this method automatically excludes duplicate presenters.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="presenters">The presenters to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsPrincipal SetPresenters(this ClaimsPrincipal principal, params string[]? presenters)
-        => principal.SetPresenters([.. presenters ?? []]);
+    public static ClaimsPrincipal SetPresenters(this ClaimsPrincipal principal, params IEnumerable<string>? presenters)
+        => principal.SetPresenters((presenters ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the presenters list in the claims identity.
-    /// Note: this method automatically excludes duplicate presenters.
-    /// </summary>
-    /// <param name="identity">The claims identity.</param>
-    /// <param name="presenters">The presenters to store.</param>
-    /// <returns>The claims identity.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsIdentity SetPresenters(this ClaimsIdentity identity, IEnumerable<string>? presenters)
-        => identity.SetPresenters([.. presenters ?? []]);
-
-    /// <summary>
-    /// Sets the presenters list in the claims principal.
-    /// Note: this method automatically excludes duplicate presenters.
-    /// </summary>
-    /// <param name="principal">The claims principal.</param>
-    /// <param name="presenters">The presenters to store.</param>
-    /// <returns>The claims principal.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsPrincipal SetPresenters(this ClaimsPrincipal principal, IEnumerable<string>? presenters)
-        => principal.SetPresenters([.. presenters ?? []]);
-
-    /// <summary>
-    /// Sets the resources list in the claims identity.
+    /// Sets the resources in the claims identity.
     /// Note: this method automatically excludes duplicate resources.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="resources">The resources to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity SetResources(this ClaimsIdentity identity, ImmutableArray<string> resources)
+    public static ClaimsIdentity SetResources(this ClaimsIdentity identity, ImmutableHashSet<string> resources)
         => identity.SetClaims(Claims.Private.Resource, resources);
 
     /// <summary>
-    /// Sets the resources list in the claims principal.
+    /// Sets the resources in the claims principal.
     /// Note: this method automatically excludes duplicate resources.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="resources">The resources to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal SetResources(this ClaimsPrincipal principal, ImmutableArray<string> resources)
+    public static ClaimsPrincipal SetResources(this ClaimsPrincipal principal, ImmutableHashSet<string> resources)
         => principal.SetClaims(Claims.Private.Resource, resources);
 
     /// <summary>
-    /// Sets the resources list in the claims identity.
+    /// Sets the resources in the claims identity.
     /// Note: this method automatically excludes duplicate resources.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="resources">The resources to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsIdentity SetResources(this ClaimsIdentity identity, params string[]? resources)
-        => identity.SetResources([.. resources ?? []]);
+    public static ClaimsIdentity SetResources(this ClaimsIdentity identity, params IEnumerable<string>? resources)
+        => identity.SetResources((resources ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the resources list in the claims principal.
+    /// Sets the resources in the claims principal.
     /// Note: this method automatically excludes duplicate resources.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="resources">The resources to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsPrincipal SetResources(this ClaimsPrincipal principal, params string[]? resources)
-        => principal.SetResources([.. resources ?? []]);
+    public static ClaimsPrincipal SetResources(this ClaimsPrincipal principal, params IEnumerable<string>? resources)
+        => principal.SetResources((resources ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the resources list in the claims identity.
-    /// Note: this method automatically excludes duplicate resources.
-    /// </summary>
-    /// <param name="identity">The claims identity.</param>
-    /// <param name="resources">The resources to store.</param>
-    /// <returns>The claims identity.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsIdentity SetResources(this ClaimsIdentity identity, IEnumerable<string>? resources)
-        => identity.SetResources([.. resources ?? []]);
-
-    /// <summary>
-    /// Sets the resources list in the claims principal.
-    /// Note: this method automatically excludes duplicate resources.
-    /// </summary>
-    /// <param name="principal">The claims principal.</param>
-    /// <param name="resources">The resources to store.</param>
-    /// <returns>The claims principal.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsPrincipal SetResources(this ClaimsPrincipal principal, IEnumerable<string>? resources)
-        => principal.SetResources([.. resources ?? []]);
-
-    /// <summary>
-    /// Sets the scopes list in the claims identity.
+    /// Sets the scopes in the claims identity.
     /// Note: this method automatically excludes duplicate scopes.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="scopes">The scopes to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsIdentity SetScopes(this ClaimsIdentity identity, ImmutableArray<string> scopes)
+    public static ClaimsIdentity SetScopes(this ClaimsIdentity identity, ImmutableHashSet<string> scopes)
         => identity.SetClaims(Claims.Private.Scope, scopes);
 
     /// <summary>
-    /// Sets the scopes list in the claims principal.
+    /// Sets the scopes in the claims principal.
     /// Note: this method automatically excludes duplicate scopes.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="scopes">The scopes to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(0)]
-    public static ClaimsPrincipal SetScopes(this ClaimsPrincipal principal, ImmutableArray<string> scopes)
+    public static ClaimsPrincipal SetScopes(this ClaimsPrincipal principal, ImmutableHashSet<string> scopes)
         => principal.SetClaims(Claims.Private.Scope, scopes);
 
     /// <summary>
-    /// Sets the scopes list in the claims identity.
+    /// Sets the scopes in the claims identity.
     /// Note: this method automatically excludes duplicate scopes.
     /// </summary>
     /// <param name="identity">The claims identity.</param>
     /// <param name="scopes">The scopes to store.</param>
     /// <returns>The claims identity.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsIdentity SetScopes(this ClaimsIdentity identity, params string[]? scopes)
-        => identity.SetScopes([.. scopes ?? []]);
+    public static ClaimsIdentity SetScopes(this ClaimsIdentity identity, params IEnumerable<string>? scopes)
+        => identity.SetScopes((scopes ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// Sets the scopes list in the claims principal.
+    /// Sets the scopes in the claims principal.
     /// Note: this method automatically excludes duplicate scopes.
     /// </summary>
     /// <param name="principal">The claims principal.</param>
     /// <param name="scopes">The scopes to store.</param>
     /// <returns>The claims principal.</returns>
     [OverloadResolutionPriority(-1)]
-    public static ClaimsPrincipal SetScopes(this ClaimsPrincipal principal, params string[]? scopes)
-        => principal.SetScopes([.. scopes ?? []]);
-
-    /// <summary>
-    /// Sets the scopes list in the claims identity.
-    /// Note: this method automatically excludes duplicate scopes.
-    /// </summary>
-    /// <param name="identity">The claims identity.</param>
-    /// <param name="scopes">The scopes to store.</param>
-    /// <returns>The claims identity.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsIdentity SetScopes(this ClaimsIdentity identity, IEnumerable<string>? scopes)
-        => identity.SetScopes([.. scopes ?? []]);
-
-    /// <summary>
-    /// Sets the scopes list in the claims principal.
-    /// Note: this method automatically excludes duplicate scopes.
-    /// </summary>
-    /// <param name="principal">The claims principal.</param>
-    /// <param name="scopes">The scopes to store.</param>
-    /// <returns>The claims principal.</returns>
-    [OverloadResolutionPriority(-2)]
-    public static ClaimsPrincipal SetScopes(this ClaimsPrincipal principal, IEnumerable<string>? scopes)
-        => principal.SetScopes([.. scopes ?? []]);
+    public static ClaimsPrincipal SetScopes(this ClaimsPrincipal principal, params IEnumerable<string>? scopes)
+        => principal.SetScopes((scopes ?? []).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>
     /// Sets the access token lifetime associated with the claims identity.
@@ -3414,26 +3371,21 @@ public static class OpenIddictExtensions
     public static ClaimsPrincipal SetTokenType(this ClaimsPrincipal principal, string? type)
         => principal.SetClaim(Claims.Private.TokenType, type);
 
-    private static ImmutableArray<string> GetValues(string? source, char[] separators)
+    private static ImmutableHashSet<string> GetValues(string? source, char[] separators)
     {
         Debug.Assert(separators is { Length: > 0 }, SR.GetResourceString(SR.ID4001));
 
         if (string.IsNullOrEmpty(source))
         {
-            return [];
+            return [with(StringComparer.Ordinal)];
         }
 
-        var builder = ImmutableArray.CreateBuilder<string>();
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         foreach (var element in new StringTokenizer(source, separators))
         {
             var segment = Trim(element, separators);
             if (!segment.HasValue || segment.Length is 0)
-            {
-                continue;
-            }
-
-            if (builder.Contains(segment.Value, StringComparer.Ordinal))
             {
                 continue;
             }

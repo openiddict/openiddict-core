@@ -55,7 +55,7 @@ public static partial class OpenIddictClientWebIntegrationHandlers
                     (JsonElement?) context.Response[Parameters.Scope] is { ValueKind: JsonValueKind.Array } element &&
                     OpenIddictHelpers.ValidateArrayElements(element, JsonValueKind.String))
                 {
-                    var scopes = new HashSet<string>(StringComparer.Ordinal);
+                    HashSet<string> scopes = [with(StringComparer.Ordinal)];
 
                     foreach (var item in element.EnumerateArray())
                     {

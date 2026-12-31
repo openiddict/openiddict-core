@@ -97,7 +97,7 @@ public interface IOpenIddictAuthorizationManager
     /// <returns>The authorizations corresponding to the criteria.</returns>
     IAsyncEnumerable<object> FindAsync(
         (string? Subject, string? ApplicationId, string? Status,
-         string? Type, ImmutableArray<string>? RequiredScopes) query, CancellationToken cancellationToken = default);
+         string? Type, ImmutableHashSet<string>? RequiredScopes) query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the list of authorizations corresponding to the specified application identifier.
@@ -206,9 +206,9 @@ public interface IOpenIddictAuthorizationManager
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns>
     /// A <see cref="ValueTask{TResult}"/> that can be used to monitor the asynchronous operation,
-    /// whose result returns the scopes associated with the specified authorization.
+    /// whose result returns an unordered set of the scopes associated with the specified authorization.
     /// </returns>
-    ValueTask<ImmutableArray<string>> GetScopesAsync(object authorization, CancellationToken cancellationToken = default);
+    ValueTask<ImmutableHashSet<string>> GetScopesAsync(object authorization, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the status associated with an authorization.
@@ -250,7 +250,7 @@ public interface IOpenIddictAuthorizationManager
     /// <param name="scopes">The scopes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns><see langword="true"/> if the scopes are included in the authorization, <see langword="false"/> otherwise.</returns>
-    ValueTask<bool> HasScopesAsync(object authorization, ImmutableArray<string> scopes, CancellationToken cancellationToken = default);
+    ValueTask<bool> HasScopesAsync(object authorization, ImmutableHashSet<string> scopes, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Determines whether a given authorization has the specified status.

@@ -1055,7 +1055,7 @@ public static partial class OpenIddictClientHandlers
             // See https://openid.net/specs/openid-connect-backchannel-1_0.html#Validation for more information.
             var audiences = context.BackchannelLogoutTokenPrincipal.GetClaims(Claims.Audience);
             if (string.IsNullOrEmpty(context.Registration.ClientId) ||
-                !audiences.Contains(context.Registration.ClientId, StringComparer.Ordinal))
+                !audiences.Contains(context.Registration.ClientId))
             {
                 context.Reject(
                     error: Errors.InvalidRequest,
@@ -2210,7 +2210,7 @@ public static partial class OpenIddictClientHandlers
             // See https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation for more information.
             var audiences = context.FrontchannelIdentityTokenPrincipal.GetClaims(Claims.Audience);
             if (!string.IsNullOrEmpty(context.Registration.ClientId) &&
-                !audiences.Contains(context.Registration.ClientId, StringComparer.Ordinal))
+                !audiences.Contains(context.Registration.ClientId))
             {
                 context.Reject(
                     error: Errors.InvalidRequest,
@@ -3952,7 +3952,7 @@ public static partial class OpenIddictClientHandlers
             // See https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation for more information.
             var audiences = context.BackchannelIdentityTokenPrincipal.GetClaims(Claims.Audience);
             if (!string.IsNullOrEmpty(context.Registration.ClientId) &&
-                !audiences.Contains(context.Registration.ClientId, StringComparer.Ordinal))
+                !audiences.Contains(context.Registration.ClientId))
             {
                 context.Reject(
                     error: Errors.InvalidRequest,
@@ -6318,7 +6318,7 @@ public static partial class OpenIddictClientHandlers
             principal.SetClaim(Claims.Private.Nonce, context.Nonce);
 
             // Store the requested scopes in the state token.
-            principal.SetClaims(Claims.Private.Scope, [.. context.Scopes]);
+            principal.SetClaims(Claims.Private.Scope, context.Scopes.ToImmutableHashSet(StringComparer.Ordinal));
 
             context.StateTokenPrincipal = principal;
 

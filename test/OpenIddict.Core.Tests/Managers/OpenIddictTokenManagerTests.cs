@@ -836,7 +836,7 @@ public class OpenIddictTokenManagerTests
     }
 
     [Fact]
-    public async Task HasTypeAsync_WithArray_ThrowsAnExceptionForNullToken()
+    public async Task HasTypeAsync_WithSet_ThrowsAnExceptionForNullToken()
     {
         // Arrange
         var cache = Mock.Of<IOpenIddictTokenCache<CustomToken>>();
@@ -848,9 +848,37 @@ public class OpenIddictTokenManagerTests
 
         // Act and assert
         var exception = await Assert.ThrowsAsync<ArgumentNullException>(
-            () => manager.HasTypeAsync(token: null!, ImmutableArray.Create(TokenTypeHints.AccessToken)).AsTask());
+            () => manager.HasTypeAsync(token: null!, [with(StringComparer.Ordinal), TokenTypeHints.AccessToken]).AsTask());
 
         Assert.Equal("token", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task HasTypeAsync_WithSet_ThrowsAnExceptionForNullTypes()
+    {
+        var manager = new OpenIddictTokenManager<CustomToken>(
+            Mock.Of<IOpenIddictTokenCache<CustomToken>>(), Mock.Of<ILogger<OpenIddictTokenManager<CustomToken>>>(),
+            Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(), Mock.Of<IOpenIddictTokenStore<CustomToken>>());
+
+        var exception = await Assert.ThrowsAsync<ArgumentNullException>(
+            () => manager.HasTypeAsync(new CustomToken(), (ImmutableHashSet<string>) null!).AsTask());
+
+        Assert.Equal("types", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task HasTypeAsync_WithSet_UsesOrdinalComparison()
+    {
+        var token = new CustomToken();
+        var store = new Mock<IOpenIddictTokenStore<CustomToken>>();
+        store.Setup(store => store.GetTypeAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync("custom_type");
+        var manager = new OpenIddictTokenManager<CustomToken>(
+            Mock.Of<IOpenIddictTokenCache<CustomToken>>(), Mock.Of<ILogger<OpenIddictTokenManager<CustomToken>>>(),
+            Mock.Of<IOptionsMonitor<OpenIddictCoreOptions>>(), store.Object);
+
+        Assert.False(await manager.HasTypeAsync(token, [with(StringComparer.OrdinalIgnoreCase), "CUSTOM_TYPE"]));
+        Assert.True(await manager.HasTypeAsync(token, [with(StringComparer.OrdinalIgnoreCase), "custom_type"]));
+        Assert.False(await manager.HasTypeAsync(token, (ImmutableHashSet<string>) [with(StringComparer.Ordinal)]));
     }
 
     [Theory]
@@ -858,7 +886,7 @@ public class OpenIddictTokenManagerTests
     [InlineData(TokenTypeHints.RefreshToken, new[] { TokenTypeIdentifiers.AccessToken, TokenTypeIdentifiers.RefreshToken }, true )]
     [InlineData("authorization_code", new[] { TokenTypeIdentifiers.AccessToken, TokenTypeIdentifiers.RefreshToken }, false)]
     [InlineData(TokenTypeHints.AccessToken, new[] { "ACCESS_TOKEN" }, false)]
-    public async Task HasTypeAsync_WithArray_ReturnsExpectedResult(string? type, string[] types, bool expected)
+    public async Task HasTypeAsync_WithSet_ReturnsExpectedResult(string? type, string[] types, bool expected)
     {
         // Arrange
         var token = new CustomToken();
@@ -873,7 +901,7 @@ public class OpenIddictTokenManagerTests
         var manager = new OpenIddictTokenManager<CustomToken>(cache, logger, options, store.Object);
 
         // Act
-        var result = await manager.HasTypeAsync(token, [.. types]);
+        var result = await manager.HasTypeAsync(token, [with(StringComparer.Ordinal), .. types]);
 
         // Assert
         Assert.Equal(expected, result);

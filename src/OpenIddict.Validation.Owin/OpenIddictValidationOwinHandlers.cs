@@ -714,7 +714,7 @@ public static class OpenIddictValidationOwinHandlers
             // as part of the standard WWW-Authenticate header, as defined by the specification.
             // See https://datatracker.ietf.org/doc/html/rfc6750#section-3 for more information.
 
-            var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
+            Dictionary<string, string> parameters = [with(StringComparer.Ordinal)];
 
             // If a realm was configured in the options, attach it to the parameters.
             if (_options.CurrentValue.Realm is string { Length: > 0 } realm)

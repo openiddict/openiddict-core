@@ -504,7 +504,7 @@ public static partial class OpenIddictClientSystemIntegrationHandlers
                 throw new InvalidOperationException(SR.GetResourceString(SR.ID0375));
             }
 
-            var parameters = new Dictionary<string, StringValues>(StringComparer.Ordinal);
+            Dictionary<string, StringValues> parameters = [with(StringComparer.Ordinal)];
 
             if (!string.IsNullOrEmpty(uri.Query))
             {

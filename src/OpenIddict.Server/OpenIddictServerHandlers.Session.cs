@@ -798,7 +798,7 @@ public static partial class OpenIddictServerHandlers
                         // To be considered valid, the specified post_logout_redirect_uri must
                         // be considered valid for one of the listed audiences/presenters.
 
-                        var identifiers = new HashSet<string>(StringComparer.Ordinal);
+                        HashSet<string> identifiers = [with(StringComparer.Ordinal)];
                         identifiers.UnionWith(principal.GetAudiences());
                         identifiers.UnionWith(principal.GetPresenters());
 

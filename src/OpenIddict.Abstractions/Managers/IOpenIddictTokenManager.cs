@@ -346,7 +346,7 @@ public interface IOpenIddictTokenManager
     /// <param name="types">The expected types.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that can be used to abort the operation.</param>
     /// <returns><see langword="true"/> if the token has any of the specified types, <see langword="false"/> otherwise.</returns>
-    ValueTask<bool> HasTypeAsync(object token, ImmutableArray<string> types, CancellationToken cancellationToken = default);
+    ValueTask<bool> HasTypeAsync(object token, ImmutableHashSet<string> types, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes the specified query and returns all the corresponding elements.
