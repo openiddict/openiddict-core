@@ -1961,6 +1961,147 @@ public abstract partial class OpenIddictServerIntegrationTests
     }
 
     [Theory]
+    [InlineData(GrantTypes.AuthorizationCode, "https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData(GrantTypes.AuthorizationCode, "https://fabrikam.com/", "https://fabrikam.com")]
+    [InlineData(GrantTypes.DeviceCode, "https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData(GrantTypes.DeviceCode, "https://fabrikam.com/", "https://fabrikam.com")]
+    [InlineData(GrantTypes.RefreshToken, "https://fabrikam.com", "https://fabrikam.com/")]
+    [InlineData(GrantTypes.RefreshToken, "https://fabrikam.com/", "https://fabrikam.com")]
+    public async Task ValidateTokenRequest_EquivalentResourceRepresentationIsAcceptedWhenGranted(
+        string type, string granted, string requested)
+    {
+        var token = type switch
+        {
+            GrantTypes.AuthorizationCode => "SplxlOBeZQQYbYS6WxSbIA",
+            GrantTypes.DeviceCode        => "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+            GrantTypes.RefreshToken      => "8xLOxBtZp8",
+
+            _ => throw new InvalidOperationException()
+        };
+
+        var tokenType = type switch
+        {
+            GrantTypes.AuthorizationCode => TokenTypeIdentifiers.Private.AuthorizationCode,
+            GrantTypes.DeviceCode        => TokenTypeIdentifiers.Private.DeviceCode,
+            GrantTypes.RefreshToken      => TokenTypeIdentifiers.RefreshToken,
+
+            _ => throw new InvalidOperationException()
+        };
+
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.EnableDegradedMode();
+            options.RegisterResources("https://fabrikam.com");
+
+            options.AddEventHandler<ValidateTokenContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
+                        .SetTokenType(tokenType)
+                        .SetPresenters("Fabrikam")
+                        .SetClaim(Claims.Subject, "Bob le Bricoleur")
+                        .SetResources(granted);
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(ValidateIdentityModelToken.Descriptor.Order - 500);
+            });
+
+            options.AddEventHandler<ProcessSignInContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    Assert.NotNull(context.AccessTokenPrincipal);
+                    Assert.Equal([granted], context.AccessTokenPrincipal.GetResources(), StringComparer.Ordinal);
+                    Assert.Equal([granted], context.AccessTokenPrincipal.GetAudiences(), StringComparer.Ordinal);
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(OpenIddictServerHandlers.PrepareAccessTokenPrincipal.Descriptor.Order + 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        var request = type switch
+        {
+            GrantTypes.AuthorizationCode => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                Code = token,
+                GrantType = GrantTypes.AuthorizationCode,
+                Resources = [requested]
+            },
+
+            GrantTypes.DeviceCode => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                DeviceCode = token,
+                GrantType = GrantTypes.DeviceCode,
+                Resources = [requested]
+            },
+
+            GrantTypes.RefreshToken => new OpenIddictRequest
+            {
+                ClientId = "Fabrikam",
+                GrantType = GrantTypes.RefreshToken,
+                RefreshToken = token,
+                Resources = [requested]
+            },
+
+            _ => throw new InvalidOperationException()
+        };
+
+        var response = await client.PostAsync("/connect/token", request);
+
+        Assert.Null(response.Error);
+        Assert.NotNull(response.AccessToken);
+    }
+
+    [Fact]
+    public async Task ValidateTokenRequest_ResourceWithDifferentPathIsRejectedWhenNotGranted()
+    {
+        await using var server = await CreateServerAsync(options =>
+        {
+            options.EnableDegradedMode();
+            options.RegisterResources("https://fabrikam.com", "https://fabrikam.com/admin");
+
+            options.AddEventHandler<ValidateTokenContext>(builder =>
+            {
+                builder.UseInlineHandler(context =>
+                {
+                    context.Principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"))
+                        .SetTokenType(TokenTypeIdentifiers.Private.AuthorizationCode)
+                        .SetPresenters("Fabrikam")
+                        .SetClaim(Claims.Subject, "Bob le Bricoleur")
+                        .SetResources("https://fabrikam.com");
+
+                    return ValueTask.CompletedTask;
+                });
+
+                builder.SetOrder(ValidateIdentityModelToken.Descriptor.Order - 500);
+            });
+        });
+
+        await using var client = await server.CreateClientAsync();
+
+        var response = await client.PostAsync("/connect/token", new OpenIddictRequest
+        {
+            ClientId = "Fabrikam",
+            Code = "SplxlOBeZQQYbYS6WxSbIA",
+            GrantType = GrantTypes.AuthorizationCode,
+            Resources = ["https://fabrikam.com/admin"]
+        });
+
+        Assert.Equal(Errors.InvalidTarget, response.Error);
+        Assert.Equal(SR.FormatID2052(Parameters.Resource), response.ErrorDescription);
+        Assert.Equal(SR.FormatID8000(SR.ID2052), response.ErrorUri);
+    }
+
+    [Theory]
     [InlineData(GrantTypes.AuthorizationCode)]
     [InlineData(GrantTypes.ClientCredentials)]
     [InlineData(GrantTypes.DeviceCode)]

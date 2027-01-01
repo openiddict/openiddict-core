@@ -3710,7 +3710,8 @@ public static partial class OpenIddictServerHandlers
                     var resources = context.Request.GetResources();
                     if (!resources.IsEmpty)
                     {
-                        resources = resources.Intersect(context.Principal.GetResources());
+                        resources = ResolveGrantedResources(resources, context.Principal.GetResources())
+                            ?? [with(StringComparer.Ordinal)];
 
                         principal.SetAudiences(resources);
                         principal.SetResources(resources);
@@ -6352,5 +6353,42 @@ public static partial class OpenIddictServerHandlers
 
             return ValueTask.CompletedTask;
         }
+    }
+
+    private static ImmutableHashSet<string>? ResolveGrantedResources(ImmutableHashSet<string> requested, ImmutableHashSet<string> granted)
+    {
+        var builder = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+
+        foreach (var resource in requested)
+        {
+            if (granted.Contains(resource))
+            {
+                builder.Add(resource);
+                continue;
+            }
+
+            if (!Uri.TryCreate(resource, UriKind.Absolute, out var uri))
+            {
+                return null;
+            }
+
+            var matches = false;
+            foreach (var candidate in granted)
+            {
+                if (Uri.TryCreate(candidate, UriKind.Absolute, out var grantedUri) &&
+                    string.Equals(uri.AbsoluteUri, grantedUri.AbsoluteUri, StringComparison.Ordinal))
+                {
+                    builder.Add(candidate);
+                    matches = true;
+                }
+            }
+
+            if (!matches)
+            {
+                return null;
+            }
+        }
+
+        return builder.ToImmutable();
     }
 }

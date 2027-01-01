@@ -2083,7 +2083,7 @@ public static partial class OpenIddictServerHandlers
                     return ValueTask.CompletedTask;
                 }
 
-                if (!resources.IsSupersetOf(context.Request.GetResources()))
+                if (ResolveGrantedResources(context.Request.GetResources(), resources) is null)
                 {
                     context.Logger.LogInformation(6095, SR.GetResourceString(SR.ID6095), Parameters.Resource);
 
