@@ -130,38 +130,52 @@ public class OpenIddictEntityFrameworkCoreSessionStore<
 
         var context = await Context.GetDbContextAsync(cancellationToken);
 
-        // To prevent an SQL exception from being thrown if a new associated entity is
-        // created after the existing entries have been listed, the following logic is
-        // executed in a serializable transaction, that will lock the affected tables.
-        using var transaction = await CreateTransactionAsync(context,
-            IsolationLevel.Serializable, cancellationToken);
-
-        // Remove all the tokens associated with the session.
-        var tokens = await
-            (from token in context.Set<TToken>()
-             where token.Authorization == null
-             where token.Session!.Id!.Equals(session.Id)
-             select token).ToListAsync(cancellationToken);
-
-        foreach (var token in tokens)
+        var strategy = context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            context.Remove(token);
-        }
+            // To prevent an SQL exception from being thrown if a new associated entity is
+            // created after the existing entries have been listed, the following logic is
+            // executed in a serializable transaction, that will lock the affected tables.
+            await using var transaction = await CreateTransactionAsync(context,
+                IsolationLevel.Serializable, cancellationToken);
 
-        context.Remove(session);
+            // Remove all the tokens associated with the session (including
+            // the tokens that are also associated with an authorization).
+            var tokens = await
+                (from token in context.Set<TToken>().AsTracking()
+                 where token.Session!.Id!.Equals(session.Id)
+                 select token).ToListAsync(cancellationToken);
 
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
+            foreach (var token in tokens)
+            {
+                context.Remove(token);
+            }
 
-        catch (DbUpdateConcurrencyException exception)
-        {
-            // Reset the state of the updated entities to prevents future calls from failing.
-            context.Entry(session).State = EntityState.Unchanged;
+            context.Remove(session);
 
-            throw new ConcurrencyException(SR.GetResourceString(SR.ID0239), exception);
-        }
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+
+                if (transaction is not null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+            }
+
+            catch (DbUpdateConcurrencyException exception)
+            {
+                // Reset the state of the updated entities to prevents future calls from failing.
+                context.Entry(session).State = EntityState.Unchanged;
+
+                foreach (var token in tokens)
+                {
+                    context.Entry(token).State = EntityState.Unchanged;
+                }
+
+                throw new ConcurrencyException(SR.GetResourceString(SR.ID0239), exception);
+            }
+        });
     }
 
     /// <inheritdoc/>

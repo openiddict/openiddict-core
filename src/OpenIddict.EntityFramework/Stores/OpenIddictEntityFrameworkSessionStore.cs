@@ -127,10 +127,10 @@ public class OpenIddictEntityFrameworkSessionStore<
         // executed in a serializable transaction, that will lock the affected tables.
         using var transaction = CreateTransaction(context, IsolationLevel.Serializable);
 
-        // Remove all the tokens associated with the session.
+        // Remove all the tokens associated with the session (including
+        // the tokens that are also associated with an authorization).
         var tokens = await
             (from token in context.Set<TToken>()
-             where token.Authorization == null
              where token.Session!.Id!.Equals(session.Id)
              select token).ToListAsync(cancellationToken);
 
@@ -144,6 +144,7 @@ public class OpenIddictEntityFrameworkSessionStore<
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            transaction?.Commit();
         }
 
         catch (DbUpdateConcurrencyException exception)
