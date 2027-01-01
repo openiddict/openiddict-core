@@ -11,6 +11,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Primitives;
 using static OpenIddict.Client.WebIntegration.OpenIddictClientWebIntegrationConstants;
 
 namespace OpenIddict.Client.WebIntegration;
@@ -161,11 +162,12 @@ public static partial class OpenIddictClientWebIntegrationHandlers
                 //
                 // See https://shopify.dev/docs/apps/auth/oauth/getting-started#remove-the-hmac-parameter-from-the-query-string
                 // for more information.
-                foreach (var (name, value) in OpenIddictHelpers.ParseQuery(context.RequestUri!.Query)
-                    .Where(static parameter => !string.IsNullOrEmpty(parameter.Key))
-                    .Where(static parameter => !string.Equals(parameter.Key, "hmac", StringComparison.Ordinal))
+                foreach (var (name, value) in context.Request.GetParameters()
+                    .Where(static parameter => parameter.Key is not "hmac")
                     .OrderBy(static parameter => parameter.Key, StringComparer.Ordinal)
-                    .SelectMany(static parameter => parameter.Value, static (parameter, value) => (Name: parameter.Key, Value: value)))
+                    .SelectMany(
+                        static parameter => (StringValues) parameter.Value,
+                        static (parameter, value) => (Name: parameter.Key, Value: value)))
                 {
                     if (builder.Length is > 0)
                     {
