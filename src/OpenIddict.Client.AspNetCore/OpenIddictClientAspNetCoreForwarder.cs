@@ -29,14 +29,17 @@ public sealed class OpenIddictClientAspNetCoreForwarder : IAuthenticationHandler
         // (e.g if AuthenticateAsync("[provider name]") is called from an unsupported endpoint).
         => await _context.AuthenticateAsync(OpenIddictClientAspNetCoreDefaults.AuthenticationScheme) switch
         {
+            null => AuthenticateResult.NoResult(),
+
             { Succeeded: true } result when
                 result.Principal.FindFirst(Claims.Private.ProviderName)?.Value is string provider &&
                 string.Equals(provider, _scheme.Name, StringComparison.Ordinal)
                 => AuthenticateResult.Success(new AuthenticationTicket(result.Principal, result.Properties, _scheme.Name)),
 
-            AuthenticateResult result => result,
+            // If the authentication succeeded but the provider name doesn't match, return an empty result.
+            { Succeeded: true } => AuthenticateResult.NoResult(),
 
-            null or _ => AuthenticateResult.NoResult()
+            { Succeeded: false } result => result
         };
 
     /// <inheritdoc/>
